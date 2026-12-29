@@ -1,4 +1,4 @@
-/* Rolê Party — os seis tabuleiros: traçado, atalhos, casas, perigos e ligações.
+/* Rolê Party — os tabuleiros: traçado, atalhos, casas, perigos e ligações.
    Só dados e geometria; as regras (p-board.js) e o cenário (p-view.js) leem daqui. */
 (function (root) {
   'use strict';
@@ -28,6 +28,26 @@
       hz: { k: 'esteira', n: 'Esteira ligada', d: 'As esteiras andam sozinhas e levam 4 casas para a frente ou para trás.', z: [[3, 4, 5, 6, 7, 8], [18, 19, 20, 21, 22, 23]] },
       main: [[-10.6, 6.6, 0], [-5, 7.6, 0], [.6, 7.6, 0], [6.4, 7.6, 0], [11.4, 5.2, .2], [8.4, 1.6, .7], [11.6, -2.2, 1.1], [9.4, -7, 1.4], [3.6, -7.6, 1.6], [-1.8, -7.6, 1.6], [-7.6, -7.4, 1.4], [-11.6, -4, 1], [-8.4, -.4, .6], [-11.6, 3, .2]], t: 'gmimmspmlemoxmcimdmpmmsimlmxomepim',
       br: [{ a: [6.4, 7.6], b: [3.6, -7.6], p: [[5, 4.2, .7], [3.6, .4, 1.5], [4.6, -3.8, 1.7]], t: 'mxoism' }, { a: [-1.8, -7.6], b: [-5, 7.6], p: [[-1.2, -3.8, 1.7], [-3.4, -.2, 1.2], [-4, 4, .5]], t: 'xmcdim' }], lp: [[9, 30]], sl: [[[8.4, 1.6], [3.8, .6]], [[-8.4, -.4], [-3.4, .2]]] },
+    blocos: {
+      n: 'Vila dos Blocos', d: 'Monte pontes, pegue os túneis e fuja da hélice gigante.', ic: 'grid-four', col: '#e15128',
+      lk: ['Túnel de encaixe', 'O piso gira e você sai no túnel do outro lado da vila.'],
+      hz: { k: 'vento', n: 'Hélice gigante', d: 'Quem estiver nas casas marcadas recua 3 casas. As torres ali perdem 1 andar.',
+        z: [[11, 12, 13, 14, 15, 34, 35, 36, 37, 38, 39], [28, 29, 30, 31, 32, 40, 41, 42, 43, 44, 45]] },
+      // A grade acompanha os pinos do cenário. Um lado do anel por linha.
+      grade: true,
+      main: [
+        ...Array.from({ length: 10 }, (_, i) => [(i - 5) * 2.2, 7.7, 0]),
+        ...Array.from({ length: 7 }, (_, i) => [11, 7.7 - i * 2.2, Math.min(0.6, i * 0.1)]),
+        ...Array.from({ length: 10 }, (_, i) => [(5 - i) * 2.2, -7.7, 0.6]),
+        ...Array.from({ length: 7 }, (_, i) => [-11, i * 2.2 - 7.7, Math.max(0, 0.6 - i * 0.1)]),
+      ],
+      t: 'gmimomsmil' + 'mpemdci' + 'msompimmsl' + 'miemxom',
+      br: [
+        { a: [4.4, 7.7], b: [4.4, -7.7], p: [0.22, 0.5, 0.82, 1.15, 1.15, 0.86].map((y, i) => [4.4, 5.5 - i * 2.2, y]), t: 'xoixdm' },
+        { a: [-4.4, -7.7], b: [-4.4, 7.7], p: [0.86, 1.15, 1.15, 0.82, 0.5, 0.22].map((y, i) => [-4.4, i * 2.2 - 5.5, y]), t: 'mpcxsm' },
+      ],
+      lp: [[12, 29]], sl: [[[11, -1.1], [4.4, -1.1]], [[-11, 1.1], [-4.4, 1.1]]],
+    },
   };
   const h3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // curva suave pelos pontos, dividida em passos iguais
@@ -38,8 +58,8 @@
   }
   const MAPS = {}, ORDER = Object.keys(RAW);
   for (const id of ORDER) {
-    const r = RAW[id], N = r.t.length, X = spline(r.main, N, true), T = r.t.split(''), nx = X.map((_, i) => [(i + 1) % N]), near = (q, lim = X.length) => { let b = 0; for (let i = 0; i < lim; i++) if (h3(X[i], q) < h3(X[b], q)) b = i; return b; }, br = [];
-    r.br.forEach(b => { const a = near(b.a, N), c = near(b.b, N), n = b.t.length, Q = spline([X[a], ...b.p, X[c]], n + 2, false).slice(1, -1), s = X.length; Q.forEach((q, k) => { X.push(q); T.push(b.t[k]); nx.push([k < n - 1 ? s + k + 1 : c]); }); nx[a].push(s); br.push([a, c, s, n]); });
+    const r = RAW[id], N = r.t.length, X = r.grade ? r.main : spline(r.main, N, true), T = r.t.split(''), nx = X.map((_, i) => [(i + 1) % N]), near = (q, lim = X.length) => { let b = 0; for (let i = 0; i < lim; i++) if (h3(X[i], q) < h3(X[b], q)) b = i; return b; }, br = [];
+    r.br.forEach(b => { const a = near(b.a, N), c = near(b.b, N), n = b.t.length, Q = r.grade ? b.p : spline([X[a], ...b.p, X[c]], n + 2, false).slice(1, -1), s = X.length; Q.forEach((q, k) => { X.push(q); T.push(b.t[k]); nx.push([k < n - 1 ? s + k + 1 : c]); }); nx[a].push(s); br.push([a, c, s, n]); });
     // pontes que só existem depois da obra
     const sl = r.sl.map(([a, b]) => [near(a, N), (() => { let k = N; for (let i = N; i < X.length; i++) if (h3(X[i], b) < h3(X[k], b)) k = i; return k; })()]);
     const lk = {}; r.lp.forEach(([a, b]) => { lk[a] = b; lk[b] = a; });

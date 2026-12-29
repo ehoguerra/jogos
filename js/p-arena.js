@@ -74,7 +74,7 @@
   // ---------- Arena ----------
   class Arena {
     constructor(A, S, m, skin) {
-      this.A = A; this.S = S; this.m = m; this.cols = A.cols(); this.tc = ['#e5562f', '#1f8fe0']; const st = this.st = A.st, d = DEF[m.g], n = S.pl.length; this.w = M.world(m.g, m.sd, n, { tm: m.tm, one: m.one, in: m.in, lv: S.cfg.bot, hard: (S.cfg.ritmo || 1) * (m.sb === 'turbo' ? 1.25 : 1), lead: A.lead() });
+      this.A = A; this.S = S; this.m = m; this.cols = A.cols(); this.tc = ['boia','carga','molas','borda','orbita','rebote'].includes(m.g) ? ['#c2410c', '#0f766e', '#6d28d9', '#a16207'] : ['#e5562f', '#1f8fe0']; const st = this.st = A.st, d = DEF[m.g], n = S.pl.length; this.w = M.world(m.g, m.sd, n, { tm: m.tm, one: m.one, in: m.in, lv: S.cfg.bot, hard: (S.cfg.ritmo || 1) * (m.sb === 'turbo' ? 1.25 : 1), lead: A.lead() });
       this.old = { tv: st.tv, tvO: st.tvO, skin: st.skin, mode: st.mode, tp: st.topPad, pn: st.panel, bob: st.bob, il: st.inL, ir: st.inR }; st.inL = st.inR = 0; st.world.visible = false; st.spots([]); st.bob = null; st.onRay = null; const g = this.g = new T.Group(); st.scene.add(g); st.skin = PS.SK[skin]; st.setLight(st.light);
       const V = this.V = VIS[m.g](this); const bg = this.bg = new T.Group(); g.add(bg); PS.back(skin, bg, st, V.low || (V.sky ? -9 : -7), V.foz != null); const sc = st.sun.shadow.camera; sc.left = sc.bottom = -10; sc.right = sc.top = 10; sc.updateProjectionMatrix(); this.sc = V.sc || 1;
       this.tk = this.w.P.map((p, i) => { if (!this.w.L.includes(i)) return null; const k = CS * this.sc, t = st.token(A.look(i), this.cols[i], k, 0), rg = add(t, new T.RingGeometry(0.17 * k, 0.215 * k, 26).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: m.tm ? this.tc[m.tm[i]] : this.cols[i], transparent: true, opacity: 0.9, depthWrite: false }), 0, 0.03, 0); t.rg = rg; t.ph = i; if (A.isMine(i)) { t.ar = add(t, new T.ConeGeometry(0.16, 0.3, 4).rotateX(Math.PI), glow('#ffffff'), 0, 1.7, 0); } g.add(t); return t; });
@@ -126,9 +126,27 @@
     burst(x, y, z, c) { const n = 14, I = this.bs || (this.bs = inst(this.g, new T.IcosahedronGeometry(0.14, 0), 56, new T.MeshLambertMaterial({ color: '#ffffff' }))), o = (this.bo = ((this.bo || 0) + n) % 56), v = Array.from({ length: n }, () => [(Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6, 0.6 + Math.random()]); for (let i = 0; i < n; i++) I.col(o + i, i % 3 ? c : '#ffffff'); this.st.anim(620, u => { const t = u * 0.62; v.forEach((q, i) => { if (u >= 1) I.off(o + i); else I.at(o + i, x + q[0] * t, y + q[1] * t - 9 * t * t, z + q[2] * t, q[3] * (1 - u)); }); }); }
     // câmera: enquadra a arena; nas corridas segue você, ou quem está na frente
     aim(now) {
+      if (this.ctl?.tc && this.box.classList.contains('neon-jogo')) {
+        // Deixe as duas laterais livres para os polegares.
+        const lado = this.pl.length > 1 ? Math.max(132, Math.min(this.st.w * .26, 176)) : 132;
+        this.st.inL = this.st.inR = this.st.w > this.st.h ? Math.min(lado, this.st.w * .28) : 0;
+      }
       const { st, V, w } = this, c = V.cam, por = innerWidth < innerHeight, q = por && V.por || {}, W = q.w || c.w, me = w.L.filter(i => this.A.isMine(i) && w.P[i].al), F = me.length ? me : up(w), t = (q.t || c.t || [0, 0, 0]).slice(); if (V.foz != null) { const zs = F.map(i => w.P[i].z), z = me.length ? Math.max(...zs) * 0.5 + Math.min(...zs) * 0.5 : Math.min(...zs, 0); this.cz = this.cz == null || now ? z : this.cz + (z - this.cz) * 0.14; t[2] = this.cz + V.foz; this.bg.position.z = this.cz * 0.86; } if (V.foy) { const y = F.length ? F.reduce((a, i) => a + w.P[i].y, 0) / F.length : this.cy || 0; this.cy = this.cy == null || now ? y : this.cy + (y - this.cy) * 0.1; t[1] = this.cy + 1.6; } let wd = W;
       if (V.fol && por && w.t > -1.5) { const b = V.ball && V.ball(), xs = me.map(i => w.P[i].x), vs = me.length > 1, p = me.length === 1 ? w.P[me[0]] : null, f = V.fol, sp = vs ? Math.max(W, Math.min(c.w, Math.max(...xs) - Math.min(...xs) + 2.6)) : 0, fx = vs ? cl((Math.max(...xs) + Math.min(...xs)) / 2, (sp - c.w) / 2, (c.w - sp) / 2) / f : p ? (b ? p.x * 0.35 + b.x * 0.65 : p.x) : b ? b.x : 0, fz = p ? p.z : 0; this.fx0 = (this.fx0 || 0) + (fx * f - (this.fx0 || 0)) * 0.08; this.fz0 = (this.fz0 || 0) + (fz * f * 0.7 - (this.fz0 || 0)) * 0.08; t[0] += this.fx0; t[2] += this.fz0; if (p && V.fol < 0.7) wd = W * 0.8; if (vs) { this.wd0 = this.wd0 ? this.wd0 + (sp - this.wd0) * 0.08 : sp; wd = this.wd0; } } if (this.shk > 0.005) { t[0] += (Math.random() - 0.5) * this.shk; t[1] += (Math.random() - 0.5) * this.shk; this.shk *= 0.88; } st.tv = { t, az: 0, pit: c.pit || 0.9, w: wd, d: c.d, h: c.h || 1.5, up: 1 }; st.tvO = null; st.u.az = st.u.pit = 0; st.u.z = 1; const cb = this.ctl && this.ctl.tc; st.topPad = innerWidth < 900 ? (w.m > 4 ? 104 : 66) : 60; st.panel = this.bf ? Math.min(innerHeight * 0.42, 330) : cb && por ? (w.def.pad ? 330 : this.pl.length > 1 ? 250 : 196) : por ? 40 : 0; if (now) { st.aim(true); st.panelNow = st.panel; } }
-    hud() { const { w } = this; this.ch.forEach(e => { const i = +e.dataset.i, s = M.live(w, i); if (e._s !== s) { e._s = s; e.lastChild.textContent = s; e.classList.toggle('lg', String(s).length > 3); } e.classList.toggle('x', !w.P[i].al && w.def.kind === 'surv'); }); const l = Math.max(0, Math.ceil(w.dur - Math.max(0, w.t))); if (this._l !== l) { this._l = l; this.clk.textContent = l; this.clk.className = l < 6 && this.on ? 'hot' : ''; if (l < 6 && l > 0 && this.on && !w.end) this.A.X.play('tick'); } }
+    hud() {
+      const { w } = this;
+      if (w.K.preso && this.ctl?.tc) this.ctl.P.forEach(({i},k)=>{
+        const el = this.ctl.el.querySelector('[data-k="'+k+'"]');
+        const lanca = w.K.preso[i]>=0, preso = w.K.preso.includes(i);
+        for (const [btn,nome,classe,aceso] of [
+          ['.ba',lanca ? 'Lançar' : 'Agarrar','lanca',lanca],
+          ['.bj',preso ? (w.K.fuga[w.K.preso.indexOf(i)] ? 'Pule!' : 'Pule 2×') : 'Pular','fuga',preso],
+        ]) {
+          const b = el.querySelector(btn);
+          if (b && b.textContent!==nome) { b.textContent=nome; b.classList.toggle(classe,aceso); }
+        }
+      });
+      this.ch.forEach(e => { const i = +e.dataset.i, s = M.live(w, i); if (e._s !== s) { e._s = s; e.lastChild.textContent = s; e.classList.toggle('lg', String(s).length > 3); } e.classList.toggle('x', !w.P[i].al && w.def.kind === 'surv'); }); const l = Math.max(0, Math.ceil(w.dur - Math.max(0, w.t))); if (this._l !== l) { this._l = l; this.clk.textContent = l; this.clk.className = l < 6 && this.on ? 'hot' : ''; if (l < 6 && l > 0 && this.on && !w.end) this.A.X.play('tick'); } }
     close() { const { st, old } = this; st.inL = old.il; st.inR = old.ir; clearInterval(this.iv); this.A.onRt(null); if (this.ctl) this.ctl.free(); this.box.remove(); document.getElementById('hud').hidden = false; st.ticks = st.ticks.filter(f => f !== this.f); st.scene.remove(this.g); this.g.traverse(o => { if (o.userData.keep) return; if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== MAT() && o.material.map) o.material.map.dispose(); }); st.world.visible = true; st.tv = old.tv; st.tvO = old.tvO; st.skin = old.skin; st.setLight(st.light); st.topPad = old.tp; st.panel = old.pn; const e = 21, sc = st.sun.shadow.camera; sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.updateProjectionMatrix(); st.aim(true); st.panelNow = st.panel; st.shadow(); this.dead = 1; }
   }
   const up = M.up;

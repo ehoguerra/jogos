@@ -7,7 +7,7 @@
   css.textContent = `
 #hud:has(.mi-live) #pan{display:contents}
 #hud:has(.mi-live) :is(#pls,#info,#tb,#sc,#se,#emo){display:none}
-#hud:has(.mi-live) #side #sm{min-width:44px}
+#hud:has(.mi-live) #side #sm{min-width:44px;min-height:44px}
 #hud:has(.mi-live) #side{position:fixed;inset:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) auto auto;width:auto;z-index:3}
 .mi-live{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:none;color:#fff;font:20px/1 var(--d);user-select:none;background:linear-gradient(#05193277,transparent 21%,transparent 81%,#05193299)}
 .mi-live.mi-tv{cursor:default}.mi-live *{pointer-events:none}
@@ -20,18 +20,27 @@
 .mi-live .mi-time{color:#8ef6eb;flex:none;font-variant-numeric:tabular-nums}
 .mi-live .mi-time.hot{background:#a21f31;color:white}
 .mi-live .mi-points,.mi-live .mi-combo{flex:none;color:#ffda56}
-.mi-combo{opacity:.65}.mi-combo.on{opacity:1;color:#10233b;background:#ffcd35}
+.mi-live .mi-combo.on{color:#10233b;background:#ffcd35}
+.mi-live .mi-bar{position:absolute;inset:0 0 auto;height:4px;transform-origin:left;background:#72fff4}
+.mi-live .mi-bar.hot{background:#ff6370}
 .mi-live .mi-meter{display:flex;gap:4px;min-width:116px;height:18px}
 .mi-meter i{flex:1;background:#415b6d;border-radius:7px 7px 2px 2px}
 .mi-meter i.on{background:#63f8ec;box-shadow:inset 0 -4px #14a8b6}
 .mi-load small{font:15px/1.15 var(--d);color:#8ef6eb;display:none}
-.mi-load.empty small{display:block}.mi-load.empty .mi-meter{display:none}
+.mi-load.empty{position:relative;overflow:hidden}.mi-load.empty small{display:block}.mi-load.empty .mi-meter{display:none}
+.mi-load.empty::after{content:'';position:absolute;inset:auto 0 0;height:4px;transform:scaleX(var(--mi-recarga));transform-origin:left;background:#63f8ec}
 .mi-live .mi-start{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);font:clamp(52px,11vh,96px)/1 var(--d);text-shadow:0 6px #081f3a,0 0 28px #061624}
-.mi-pointer{position:absolute;width:34px;height:34px;margin:-17px;filter:drop-shadow(0 1px 2px #12172a)}
+.mi-pointer{position:absolute;width:34px;height:34px;margin:-17px;filter:drop-shadow(0 1px 2px #12172a);transition:opacity .12s}
+.mi-pointer.mi-touch{opacity:0}
 .mi-pointer .i{width:100%;height:100%}.mi-pointer.hit{color:#ffeb42}
 .mi-live .mi-trail{position:absolute;transform:translate(-50%,-50%);font:clamp(23px,4.7vh,38px)/1 var(--d);color:#ffdb4c;text-shadow:0 3px 1px #051831,0 0 5px #051831;animation:mi-trail .58s ease-out forwards}
 @keyframes mi-trail{to{transform:translate(-50%,-150%);opacity:0}}
 .mi-tv .mi-pointer{display:none}
+.mi-guide{display:flex;gap:5px;justify-content:center}
+.mi-guide span{display:flex;gap:4px;align-items:center;justify-content:center;flex:auto;font:16px/1.1 var(--d);background:#e6f4fa;color:#214660;border-radius:11px;padding:8px 4px}
+.mi-guide span:last-child{color:#653608;background:#ffedaf}.mi-guide .i{width:18px;height:18px;flex:none}
+@media(max-width:350px),(max-height:440px){.mi-guide span{font-size:14px}.mi-guide .i{width:14px;height:14px}}
+@media(max-width:610px) and (orientation:landscape){.mi-guide .i{display:none}}
 @media(max-width:520px),(max-height:440px){
 .mi-live{font-size:17px}.mi-live header{gap:4px}.mi-live span,.mi-load{padding:9px 7px;gap:3px;border-radius:11px}
 .mi-live .i{width:15px;height:15px}.mi-pointer .i{width:100%;height:100%}
@@ -83,6 +92,7 @@
     });
     nome.rotation.x = Math.PI / 2; nome.position.set(0, 4.06, -5.27); tb.add(nome);
     tb.add(k.mesh());
+    return nome;
   }
   function disco(ouro) {
     const k = new Kit(), cor = ouro ? amarelo : '#ff4e19';
@@ -117,11 +127,12 @@
     const discos = Array.from({ length: 3 }, () => [disco(false), disco(true)]);
     const raio = new Kit().cyl(.008, .015, 1, '#abfffc', 0, -.5, 0, 6).mesh(null, 0, 0);
     const alto = new T.Vector3(0, 1, 0);
-    let V, jogo, tempo = 0;
+    let V, jogo, placa, tempo = 0;
     function parar() {
       if (!jogo) return;
       jogo.el.remove(); jogo = null; st.tv = mesa;
       raio.visible = pistola.visible = false;
+      placa.scale.setScalar(1);
       rig.position.set(0, 0, 0); rig.rotation.x = 0;
       st.setView('follow'); A.fit();
     }
@@ -138,6 +149,7 @@
     function montar(S) {
       const p = S.turn, joga = A.isMine(p), q = clone(S.mi), agora = performance.now();
       A.panel(`<div class="mi-live${joga ? '' : ' mi-tv'}" aria-label="Estande de tiro">
+        <div class="mi-bar"></div>
         <header><span class="mi-name">${A.ic(joga ? 'crosshair' : 'eye')}<em>${A.esc(A.nm(p))}</em></span>
           <span class="mi-time">${A.ic('timer')}<em></em></span><span class="mi-points">${A.ic('star')}<em></em></span>
         </header>
@@ -154,11 +166,12 @@
       const inicio = agora + 1200 - Math.max(passado, q.ultimo ? q.ultimo.ms + 1200 : 0);
       const j = jogo = {
         el, joga, q, inicio, p, rod: S.round, ms: -1, alvoX: 0, alvoY: 0, fx: -1e4, enviado: false,
-        tmp: $('.mi-time em'), pt: $('.mi-points em'), seq: $('.mi-combo em'), carga: $('.mi-load'),
+        tmp: $('.mi-time em'), pt: $('.mi-points em'), seq: $('.mi-combo em'), carga: $('.mi-load'), barra: $('.mi-bar'),
         pente: el.querySelectorAll('.mi-meter i'), mira: $('.mi-pointer'), aviso: $('.mi-start'),
       };
       if (joga) {
         el.onpointermove = e => {
+          j.toque = e.pointerType === 'touch';
           j.alvoX = e.clientX - st.w / 2; j.alvoY = e.clientY - st.h / 2;
         };
         el.onpointerdown = e => {
@@ -197,23 +210,32 @@
         A.act({ t: 'fim' }); return;
       }
       const tiro = q.ultimo, passou = agora - j.fx;
+      if (j.w !== st.w || j.h !== st.h) {
+        j.alvoX = j.alvoY = 0;
+        j.w = st.w; j.h = st.h;
+      }
       const falta = Math.max(0, total - Math.max(ms, 0)), recarga = q.tiros > 0 && !(q.tiros % E.PENTE) && ms < q.livre;
       const texto = (el, t) => { if (el.textContent !== t) el.textContent = t; };
       texto(j.tmp, (falta / 1000).toFixed(1).replace('.', ',') + ' s');
       j.tmp.parentNode.classList.toggle('hot', falta < 3000);
+      j.barra.style.transform = `scaleX(${falta / total})`;
+      j.barra.classList.toggle('hot', falta < 3000);
       texto(j.pt, q.pt + ''); texto(j.seq, (q.seg === 1 ? '1 acerto' : q.seg + ' seguidos') + ' · ×' + E.combo(q));
       j.seq.parentNode.classList.toggle('on', q.seg >= 3);
       texto(j.aviso, ms < 0 ? (ms < -600 ? '2' : '1') : j.enviado ? 'Fim!' : '');
       j.carga.classList.toggle('empty', recarga);
+      if (recarga) j.carga.style.setProperty('--mi-recarga', 1 - (q.livre - ms) / E.RECARGA);
       j.pente.forEach((b, i) => b.classList.toggle('on', i < E.PENTE - q.tiros % E.PENTE));
       j.mira.style.transform = `translate(${st.w / 2 + j.alvoX}px,${st.h / 2 + j.alvoY}px)`;
       j.mira.classList.toggle('hit', !!tiro && passou < 130 && !!tiro.valor);
+      j.mira.classList.toggle('mi-touch', j.toque && passou > 105);
 
       // As placas estão a profundidades diferentes. Projetar pelo campo de visão
       // da câmera mantém os centros alinhados ao dedo mesmo ao virar a tela.
       const { w, h } = st, tan = Math.tan(st.cam.fov * Math.PI / 360);
-      const esc = j.esc = Math.min(w, (h - 120) / .6, 1.18 * h) / 1000;
-      j.dy = -.045 * h;
+      const esc = j.esc = Math.max(1, Math.min(w, (h - 120) / .6, 1.18 * h)) / 1000;
+      j.dy = (w < h ? -.012 : -.045) * h;
+      placa.scale.setScalar(Math.min(1, 1.96 * w / h));
       const px = 2 * tan / h, pit = .22, dist = 7.5;
       st.panel = st.panelNow = st.topPad = st.inR = st.inL = st.sideN = 0;
       st.tv = { up: 1, t: [0, 2.83, -1], az: 0, pit, w: dist * px * w / 1.02, d: 0, h: 0 };
@@ -245,7 +267,7 @@
       build(S) {
         V = S;
         const tb = st.setTable(S.cfg, A.light(), 12, 12);
-        estande(st, tb); tb.add(rig); rig.add(...discos.flat(), pistola, raio);
+        placa = estande(st, tb); tb.add(rig); rig.add(...discos.flat(), pistola, raio);
         pistola.visible = raio.visible = false;
         descanso(0); st.tv = mesa; st.ticks.push(quadro); st.shadow();
       },
@@ -265,7 +287,8 @@
       },
       ask(S, h, p) {
         const d = E.desafio(S);
-        A.panel(A.head(p, A.you(p), d.n + '. ' + d.d + ' Toque nos discos para atirar. Dourados valem o dobro.') +
+        A.panel(A.head(p, A.you(p), d.n + '. ' + d.d + ' Toque nos discos para atirar.') +
+          `<div class="mi-guide"><span>${A.ic('target')}Disco 10</span><span>${A.ic('crosshair')}Centro ${d.n === 'Precisão' ? 30 : 20}</span><span>${A.ic('star')}Ouro ×2</span></div>` +
           `<button class="btn p" id="mi-go">${A.ic('target')}Começar série de ${S.cfg.tempo} s</button>`);
         A.$('#mi-go').onclick = () => { A.done('Preparando a mira…'); A.act({ t: 'pronto' }); };
       },

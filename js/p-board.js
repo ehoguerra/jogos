@@ -2,6 +2,7 @@
    O resultado de cada minijogo chega pronto do líder da sala; o resto é decidido aqui. */
 (function (root) {
   'use strict';
+  if (typeof module !== 'undefined' && module.exports) require('./b-core.js');
   const N_ = typeof module !== 'undefined' && module.exports, C = N_ ? require('./core.js') : root.RMCore, PM = N_ ? require('./p-maps.js') : root.RMPMaps, MG = N_ ? require('./p-core.js') : root.RMMini, QM = N_ ? require('./maps.js') : root.RMMaps;
   const { define, ri, rnd, pick, shuffle, ev, alive, win, die, teams, COMMON } = C;
   // c preço · w arma · tg alvo: 'um' qualquer, 'perto' por perto · v valor para o bot
@@ -66,6 +67,99 @@
     return true;
   }
 
+  // ---------- torres de blocos ----------
+  // Uma torre por pessoa. O índice do dono aponta para [casa, andares].
+  const terreno = (S, n) => S.torres ? S.torres.findIndex(t => t && t[0] === n) : -1;
+  const rival = (S, p, x) => x >= 0 && x !== p && (!S.tm || S.tm[p] !== S.tm[x]);
+  const tarifa = (S, x) => 2 * S.torres[x][1];
+  // Busca em largura, inclusive nos atalhos que outros jogadores construíram.
+  function blocos(S, p) {
+    if (!S.torres || !S.pl[p].bl) return [];
+    const M = MP(S), torre = S.torres[p], L = [], fila = [[S.pl[p].pos, 0]], vistos = new Set();
+    let livre, inimiga;
+    for (const [n, d] of fila) {
+      if (vistos.has(n)) continue;
+      vistos.add(n);
+      const x = terreno(S, n);
+      if (!livre && x < 0 && 'mpis'.includes(M.T[n])) livre = { k: torre ? 'mover' : 'erguer', n, d, x: p };
+      if (!inimiga && rival(S, p, x)) inimiga = { k: 'quebrar', n, d, x };
+      if (livre && inimiga) break;
+      if (d < 6) for (const j of PM.next(M, n, S.ob)) fila.push([j, d + 1]);
+    }
+    if (torre && torre[1] < 3) L.push({ k: 'subir', n: torre[0], x: p });
+    if (inimiga) L.push(inimiga);
+    if (livre) L.push(livre);
+    L.push({ k: 'saltar' });
+    return L;
+  }
+  function construir(S, pedidos) {
+    // No modo simultâneo o alvo é escolhido antes da primeira ação. Uma torre
+    // que fugiu do ataque não expõe a próxima e o jogador conserva o bloco.
+    const feitos = [];
+    for (const [p, o] of pedidos) {
+      if (!o) continue;
+      const q = S.pl[p], { k, x } = o, t = S.torres[x];
+      let n = o.n, h = t ? t[1] : 0;
+      if (k === 'saltar') q.bn = (q.bn || 0) + 2;
+      else {
+        if ((k === 'quebrar' && (!t || t[0] !== n)) || ((k === 'subir' || k === 'mover') && !t)) {
+          feitos.push([p, 'escapou']);
+          continue;
+        }
+        if (k === 'quebrar') {
+          h--; q.co += 2;
+        } else if (k === 'subir') {
+          h++; q.ob++;
+        } else {
+          // Dois pedidos no mesmo lote vão para as próximas casas livres.
+          if (terreno(S, n) >= 0) {
+            const prox = blocos(S, p).find(a => a.k === 'erguer' || a.k === 'mover');
+            if (!prox) { feitos.push([p, 'escapou']); continue; }
+            n = prox.n;
+          }
+          if (!h) { h = 1; q.ob++; }
+        }
+        S.torres[x] = h ? [n, h] : null;
+      }
+      q.bl--;
+      feitos.push(k === 'saltar' ? [p, k] : [p, k, x, n, h]);
+    }
+    if (feitos.length) ev(S, 'blocos', feitos);
+  }
+  // A prévia para no próximo cruzamento, onde a pessoa poderá mudar o caminho.
+  function trecho(S, p, n, passos) {
+    const M = MP(S);
+    let taxa = 0;
+    for (let i = 1; i <= passos; i++) {
+      const x = terreno(S, n);
+      if (!taxa && !S.mv?.pagou && rival(S, p, x)) taxa = tarifa(S, x);
+      if (i === passos) return { taxa, n, aviso: !!S.hz?.z.includes(n) };
+      const o = PM.next(M, n, S.ob);
+      if (o.length > 1) return { taxa };
+      n = o[0];
+    }
+    return { taxa };
+  }
+  function botBloco(S, p, lv) {
+    const q = S.pl[p];
+    if (!q.bl) return '';
+    const op = blocos(S, p), t = S.torres[p], D = MP(S);
+    if (lv === 1) return rnd(S) < .5 ? pick(S, op).k : '';
+    const ataque = op.find(a => a.k === 'quebrar');
+    if (ataque && (ataque.d <= 3 || tarifa(S, ataque.x) >= 4)) return 'quebrar';
+    const dist = hasStar(S) && q.co >= S.cfg.cost ? starD(S, q.pos) : 99;
+    if (dist > S.cfg.dado && dist <= S.cfg.dado + 2 || S.cfg.mode === 'corrida') return 'saltar';
+    const fluxo = n => foes(S, p).filter(x => {
+      const d = PM.dist(D, n, S.ob)[S.pl[x].pos];
+      return d > 0 && d <= S.cfg.dado;
+    }).length;
+    const alvo = op.find(a => a.k === 'mover' || a.k === 'erguer');
+    if (alvo && !S.hz?.z.includes(alvo.n) && (!t || fluxo(alvo.n) > fluxo(t[0]))) return alvo.k;
+    if (t && t[1] < 3 && (fluxo(t[0]) || S.R - S.round >= 3)) return 'subir';
+    if (ataque) return 'quebrar';
+    return S.round === S.R || q.bl >= 2 ? 'saltar' : '';
+  }
+
   // ---------- andar ----------
   function roll(S, p) { const q = S.pl[p], F = S.cfg.dado; let L; if (q.fx) L = [q.fx]; else if (q.nv) L = [1 + ri(S, 3)]; else L = [die(S, p, 1, F)]; if (q.tb) L.push(q.nv ? 1 + ri(S, 3) : die(S, p, 1, F)); if (q.bn) L.push(q.bn); q.fx = q.nv = q.tb = q.bn = 0; return L; }
   // escolha da saída numa bifurcação: 0 estrela, 1 caminho principal, 2 atalho
@@ -73,9 +167,20 @@
   // um passo; devolve o que interrompeu: 'fim' da corrida, 'pare', ''
   function pass(S, p, n, w) {
     const q = S.pl[p]; q.pos = n; q.an++; w.path.push(n); if (n === 0) { q.lap++; if (S.cfg.mode !== 'corrida') w.go = (w.go || 0) + 1; }
+    // Um único pedágio por jogada, mesmo que o caminho tenha bifurcações.
+    const x = terreno(S, n);
+    if (!w.pagou && rival(S, p, x)) {
+      const v = -give(S, p, -tarifa(S, x));
+      w.pagou = 1;
+      if (v) { S.pl[x].co += v; w.taxa = [p, x, v, n]; }
+    }
     if (S.star.includes(n)) w.star.push(n); if (['l', 'barraca'].includes(at(S, n))) w.shop = n; const t = S.tr.findIndex(x => x[1] === n && x[2] !== p && !(S.tm && S.tm[x[2]] === S.tm[p])); if (t >= 0) { w.trap = S.tr[t]; S.tr.splice(t, 1); return 'pare'; } return S.cfg.mode === 'corrida' && q.lap >= S.cfg.vol ? 'fim' : '';
   }
-  const flush = (S, w) => { if (w.path.length > 1) ev(S, 'andam', [[w.p, w.d, w.path]]); w.d = null; w.path = [S.pl[w.p].pos]; };
+  const flush = (S, w) => {
+    if (w.path.length > 1) ev(S, 'andam', [[w.p, w.d, w.path]]);
+    if (w.taxa) { ev(S, 'pedagio', [w.taxa]); w.taxa = null; }
+    w.d = null; w.path = [S.pl[w.p].pos];
+  };
   function buy(S, p, n) { const q = S.pl[p]; if (q.co < S.cfg.cost) return ev(S, 'semgrana', p); q.co -= S.cfg.cost; q.st++; ev(S, 'estrela', p, n, S.cfg.cost); return true; }
   function trap(S, p, w) { const [k, n, o] = w.trap; w.trap = null; ev(S, 'arapuca', p, k, n, o); hurt(S, p, k === 'mina' ? 4 : 1, o, k); }
   function walk(S) { // modo em fila
@@ -120,7 +225,9 @@
   function begin(S) { const p = S.od[S.oi]; if (p == null) return endBoard(S); S.turn = p; S.mv = null; S.ph = { k: 'vez', u: 0 }; ev(S, 'vez', p); }
   function endTurn(S) { if (S.jt) return endBoard(S); S.oi++; begin(S); }
   function round(S) {
-    ev(S, 'rodada', S.round, S.R); if (!board(S)) return vote(S); if (S.cfg.vira && S.R >= 5 && S.round === S.R - 2 && !S.fin && S.cfg.mode !== 'corrida') { S.fin = 1; ev(S, 'final'); }
+    ev(S, 'rodada', S.round, S.R); if (!board(S)) return vote(S);
+    if (S.torres && S.round > 1 && S.round % 2) S.pl.forEach(q => { q.bl = Math.min(3, q.bl + 1); });
+    if (S.cfg.vira && S.R >= 5 && S.round === S.R - 2 && !S.fin && S.cfg.mode !== 'corrida') { S.fin = 1; ev(S, 'final'); }
     S.ob.filter(o => o[0] === 'canhao').forEach(o => { const F = foes(S, o[2]).filter(x => euc(S, o[1], S.pl[x].pos) < 7.5); if (F.length) { const x = pick(S, F); ev(S, 'canhao', o[1], x, o[2]); hurt(S, x, 2, o[2], 'canhao'); } });
     if (S.hz && S.hz.t === S.round) hazard(S); if (S.cfg.hz && (!S.hz || S.hz.t < S.round + 1) && S.round + 1 <= S.R) { const g = [0, 5, 3, 2][S.cfg.hz]; if ((S.round + 1) % g === 0) { const h = MP(S).hz, z = h.all ? [] : h.rnd ? shuffle(S, MP(S).X.map((_, i) => i)).slice(0, h.rnd) : pick(S, h.z).slice(); S.hz = { t: S.round + 1, z }; ev(S, 'aviso', h.k); } }
     if (S.cfg.mode === 'pancada') { const L = alive(S).filter(p => S.pl[p].it.length < 2).map(p => { const k = pick(S, WAR); S.pl[p].it.push(k); return [p, 'i', k]; }); if (L.length) ev(S, 'caem', L); }
@@ -129,6 +236,16 @@
   function hazard(S) {
     const h = MP(S).hz, M = MP(S), z = S.hz.z, V = alive(S).filter(p => z.includes(S.pl[p].pos)); ev(S, 'perigo', h.k, V);
     if (h.k === 'vento') V.forEach(p => { S.pl[p].pos = behind(S, S.pl[p].pos, 3); ev(S, 'empurra', p, S.pl[p].pos); });
+    if (M.id === 'blocos' && S.torres) {
+      const perdas = [];
+      S.torres.forEach((t, p) => {
+        if (!t || !z.includes(t[0])) return;
+        const [n, h] = t;
+        S.torres[p] = h > 1 ? [n, h - 1] : null;
+        perdas.push([p, 'vento', p, n, h - 1]);
+      });
+      if (perdas.length) ev(S, 'blocos', perdas);
+    }
     if (h.k === 'onda') V.forEach(p => { give(S, p, -4); hurt(S, p, 2, -1, 'hz'); }); if (h.k === 'lava') V.forEach(p => hurt(S, p, 4, -1, 'hz'));
     if (h.k === 'fantasma') { const r = alive(S).slice().sort((a, b) => S.pl[b].co - S.pl[a].co)[0], v = -give(S, r, -8), a = shuffle(S, alive(S).slice()).slice(0, 2); ev(S, 'assombra', r, v, a[0], a[1]); if (a.length > 1) { const t = S.pl[a[0]].pos; S.pl[a[0]].pos = S.pl[a[1]].pos; S.pl[a[1]].pos = t; } }
     if (h.k === 'grav') { const P = Object.keys(M.lk).map(Number); V.forEach(p => { S.pl[p].pos = pick(S, P); ev(S, 'empurra', p, S.pl[p].pos, 1); }); }
@@ -136,9 +253,14 @@
   }
   // todos andam ao mesmo tempo
   function together(S) {
-    const g = S.ph.got, W = [], O = S.od.filter(p => p in g); O.forEach(p => { const a = g[p]; if (a.it >= 0) useItem(S, p, a.it, a.q, a.n); }); if (S.win) return; const st = S.star.slice(), hit = {};
+    const g = S.ph.got, W = [], O = S.od.filter(p => p in g);
+    if (S.torres) construir(S, O.filter(p => g[p].b).map(p => [p, blocos(S, p).find(a => a.k === g[p].b)]));
+    O.forEach(p => { const a = g[p]; if (a.it >= 0) useItem(S, p, a.it, a.q, a.n); }); if (S.win) return; const st = S.star.slice(), hit = {};
     O.forEach(p => { const q = S.pl[p], d = roll(S, p), w = { p, d, r: d.reduce((a, b) => a + b, 0), path: [q.pos], star: [], shop: null }; while (w.r > 0) { const o = PM.next(MP(S), q.pos, S.ob), n = o.length > 1 ? route(S, p, o, g[p].r) : o[0]; w.r--; const s = pass(S, p, n, w); if (s === 'pare') { w.st = w.trap; w.trap = null; if (w.st[0] === 'casca') break; } if (s === 'fim') { q.ex = w.r + rnd(S) * 0.5; break; } } W.push(w); });
-    ev(S, 'andam', W.map(w => [w.p, w.d, w.path])); const L = []; W.forEach(w => { if (w.go) { S.pl[w.p].co += 5 * w.go; L.push([w.p, 'g', 5 * w.go]); } }); W.forEach(w => w.star.forEach(n => { if (buy(S, w.p, n)) hit[n] = 1; })); for (const n in hit) ev(S, 'nova', newStar(S, +n));
+    ev(S, 'andam', W.map(w => [w.p, w.d, w.path]));
+    const taxas = W.filter(w => w.taxa).map(w => w.taxa);
+    if (taxas.length) ev(S, 'pedagio', taxas);
+    const L = []; W.forEach(w => { if (w.go) { S.pl[w.p].co += 5 * w.go; L.push([w.p, 'g', 5 * w.go]); } }); W.forEach(w => w.star.forEach(n => { if (buy(S, w.p, n)) hit[n] = 1; })); for (const n in hit) ev(S, 'nova', newStar(S, +n));
     if (S.cfg.mode === 'corrida' && S.pl.some(q => q.lap >= S.cfg.vol)) return finish(S); W.forEach(w => { if (w.st) { const c = w.st[0] === 'casca', pos = S.pl[w.p].pos; w.trap = w.st; trap(S, w.p, w); w.no = c || S.pl[w.p].pos !== pos; } }); W.forEach(w => { if (!w.no) land(S, w.p, L); }); if (L.length) ev(S, 'caem', L); W.forEach(w => { if (!w.no) extra(S, w.p); }); S.pd = []; let d = 0; W.forEach(w => { if (w.no) return; pending(S, w.p, w.shop).forEach(o => { if (o[0] === 'duelo' && d++) { S.pl[w.p].co += 4; return; } S.pd.push([w.p, ...o]); }); }); settle(S);
   }
   function endBoard(S) { const f = S.cfg.mode === 'pancada' && S.cfg.fq === 1 ? 2 : S.cfg.fq; if (f && S.round % f === 0) return vote(S); S.od = rankOf(S).reverse(); nextRound(S); }
@@ -172,27 +294,55 @@
     id: 'party', n: 'Rolê Party', ic: 'confetti', min: 2, max: 8, tag: 'Tabuleiro 3D, itens e minijogos em tempo real', col: '#e0559a', modes: MODES,
     schema: [
       ['Partida', [{ k: 'rod', l: 'Rodadas', o: [3, 5, 8, 10, 12, 15, 20, 25], d: 10, f: 'n' }, { k: 'turno', l: 'Ordem das jogadas', o: ['auto', 'fila', 'junto'], d: 'auto', f: 'turno', h: 'Automático: um por vez até 4 pessoas, todos juntos a partir de 5.' }, { k: 'cost', l: 'Preço da estrela', o: [10, 15, 20, 30], d: 20, f: 'moe' }, { k: 'ns', l: 'Estrelas no mapa', o: [0, 1, 2, 3], d: 0, f: 'auto', h: 'Automático: uma até 4 pessoas, duas a partir de 5.' }, { k: 'bon', l: 'Estrelas bônus no fim', o: [0, 1, 2, 3], d: 2, f: 'n', h: 'Sorteadas entre craque, andarilho, brigão, pé-frio, sacoleiro e mestre de obras.' }, { k: 'ini', l: 'Moedas no começo', o: [0, 5, 10, 20, 50], d: 10, f: 'n' }, { k: 'vira', l: 'Reta final em dobro', b: 1, d: 1, h: 'Nas três últimas rodadas, as casas de moeda valem o dobro.' }, { k: 'eq', l: 'Equipes', o: ['dois', 'duo'], d: 'dois', f: 'eq' }, { k: 'vol', l: 'Voltas da corrida', o: [1, 2, 3, 4], d: 2, f: 'n' }, { k: 'vid', l: 'Vidas do último de pé', o: [1, 2, 3, 5], d: 2, f: 'n' }, ...COMMON(15)]],
-      ['Tabuleiro', [{ k: 'dado', l: 'Dado', o: [6, 8, 10], d: 8, f: 'dado' }, { k: 'hz', l: 'Perigos do mapa', o: [0, 1, 2, 3], d: 2, f: 'freq' }, { k: 'obras', l: 'Obras que mudam o mapa', b: 1, d: 1 }, { k: 'loja', l: 'Lojas', b: 1, d: 1 }, { k: 'duelo', l: 'Casas de duelo', b: 1, d: 1 }]],
+      ['Tabuleiro', [
+        { k: 'torres', l: 'Torres de blocos', o: ['Nunca', 'Só na Vila', 'Sempre'], d: 'Só na Vila', f: 'n', h: 'Monte uma torre e cobre 2 moedas por andar dos rivais que passarem. Cada um paga uma vez por jogada. Vale só nos modos com tabuleiro.' },
+        { k: 'dado', l: 'Dado', o: [6, 8, 10], d: 8, f: 'dado' }, { k: 'hz', l: 'Perigos do mapa', o: [0, 1, 2, 3], d: 2, f: 'freq' }, { k: 'obras', l: 'Obras que mudam o mapa', b: 1, d: 1 }, { k: 'loja', l: 'Lojas', b: 1, d: 1 }, { k: 'duelo', l: 'Casas de duelo', b: 1, d: 1 }]],
       ['Itens e pancada', [{ k: 'arm', l: 'Armas', b: 1, d: 1 }, { k: 'hp', l: 'Vida de cada um', o: [5, 10, 15, 20], d: 10, f: 'n' }, { k: 'kos', l: 'Nocaute rouba estrela', b: 1, d: 0 }, { k: 'iti', l: 'Itens no começo', o: [0, 1, 2, 3], d: 1, f: 'n' }]],
       ['Minijogos', [{ k: 'fq', l: 'Minijogo a cada', o: [1, 2, 3, 0], d: 1, f: 'fq' }, { k: 'ritmo', l: 'Intensidade', o: [0.85, 1, 1.25], d: 1, f: 'ritmo' }, { k: 'expl', l: 'Tempo da explicação', o: [6, 10, 15, 25, 0], d: 15, f: 's', h: 'Começa antes se todo mundo tocar em Pronto. Sem limite: espera todos.' }, { k: 'voto', l: 'Votar no próximo minijogo', b: 1, d: 0 }, { k: 'raio', l: 'Incluir os de toque', b: 1, d: 0, h: 'Quiz, reflexo, memória e os outros minijogos rápidos da sala.' }]],
     ],
-    presets: { padrao: { n: 'Padrão', d: '10 rodadas, tudo ligado.', c: {} }, rapida: { n: 'Rapidinha', d: '5 rodadas, estrela a 15.', c: { rod: 5, cost: 15, expl: 10, bon: 1 } }, caos: { n: 'Caos total', d: 'Três estrelas, itens cheios, perigo toda hora.', c: { ns: 3, iti: 3, hz: 3, dado: 10, kos: 1, cost: 15 } }, familia: { n: 'Em família', d: 'Sem armas, minijogos mais calmos.', c: { arm: 0, ritmo: 0.85, hz: 1, expl: 25 } }, longa: { n: 'Festona', d: '20 rodadas.', c: { rod: 20, bon: 3 } } },
-    dur: { rodada: 900, final: 1500, vez: 500, andam: e => 700 + 260 * Math.max(...e[1].map(m => m[2].length)), caem: 900, estrela: 2200, nova: 1500, semgrana: 700, item: 1500, dano: 750, bloq: 700, ko: 1700, empurra: 500, arapuca: 900, espinho: 500, liga: 1500, fx: 2000, trombada: 700, comprou: 700, obra: 1700, duelo: 1300, canhao: 1000, aviso: 1500, perigo: 1900, assombra: 1700, voto: 300, br: 300, mg: 300, mgr: 3600, dlr: 2000, vida: 1100, fora: 900, ch: 250, chr: 2100, bonus: 1900, win: 1500, last: 1300 },
+    presets: { construtores: { n: 'Construtores', d: 'Vila dos Blocos, torres e hélice gigante. Oito rodadas.', c: { pm: 'blocos', torres: 'Só na Vila', rod: 8, hz: 3, cost: 15 } }, padrao: { n: 'Padrão', d: '10 rodadas, tudo ligado.', c: {} }, rapida: { n: 'Rapidinha', d: '5 rodadas, estrela a 15.', c: { rod: 5, cost: 15, expl: 10, bon: 1 } }, caos: { n: 'Caos total', d: 'Três estrelas, itens cheios, perigo toda hora.', c: { ns: 3, iti: 3, hz: 3, dado: 10, kos: 1, cost: 15 } }, familia: { n: 'Em família', d: 'Sem armas, minijogos mais calmos.', c: { arm: 0, ritmo: 0.85, hz: 1, expl: 25 } }, longa: { n: 'Festona', d: '20 rodadas.', c: { rod: 20, bon: 3 } } },
+    dur: { blocos: 1050, pedagio: 950, rodada: 900, final: 1500, vez: 500, andam: e => 700 + 260 * Math.max(...e[1].map(m => m[2].length)), caem: 900, estrela: 2200, nova: 1500, semgrana: 700, item: 1500, dano: 750, bloq: 700, ko: 1700, empurra: 500, arapuca: 900, espinho: 500, liga: 1500, fx: 2000, trombada: 700, comprou: 700, obra: 1700, duelo: 1300, canhao: 1000, aviso: 1500, perigo: 1900, assombra: 1700, voto: 300, br: 300, mg: 300, mgr: 3600, dlr: 2000, vida: 1100, fora: 900, ch: 250, chr: 2100, bonus: 1900, win: 1500, last: 1300 },
     create(S) {
       const c = S.cfg; S.R = c.mode === 'corrida' || c.mode === 'vidas' ? 40 : c.rod; S.tm = c.mode === 'equipes' ? teams(S, c.eq === 'duo' ? 'duo' : 'metade') : null; S.star = []; S.ob = []; S.tr = []; S.pd = []; S.hz = null; S.fin = 0; S.dl = null; S.mv = null; S.oi = 0; S.lg = ''; S.od = shuffle(S, S.pl.map((_, i) => i));
+      if (board(S) && (c.torres === 'Sempre' || c.torres === 'Só na Vila' && c.pm === 'blocos')) {
+        S.torres = S.pl.map(() => null);
+        S.pl.forEach(q => { q.bl = 2; });
+      }
       S.pl.forEach(q => Object.assign(q, { co: board(S) ? c.ini : 0, st: 0, pos: 0, hp: c.mode === 'vidas' ? c.vid : c.hp, it: [], sh: 0, mg: 0, an: 0, dm: 0, ko: 0, az: 0, iu: 0, ob: 0, lap: 0 })); if (board(S)) { S.pl.forEach((_, p) => { for (let k = 0; k < c.iti; k++) draw(S, p); }); if (hasStar(S)) for (let k = 0; k < (c.ns || (S.pl.length > 4 ? 2 : 1)); k++) newStar(S); } round(S);
     },
     actors(S) { const h = S.ph; if (h.k === 'esc') return Object.keys(h.o).map(Number).filter(p => !(p in h.got)); if (h.k === 'mg') return h.m.in.slice(); if (h.k === 'br') return h.m.in.filter(p => !(p in h.got)); if (h.sim) return alive(S).filter(p => !(p in h.got)); return [S.turn]; },
     act(S, p, a) {
-      const h = S.ph, all = L => L.every(q => q in h.got); if (h.k === 'vez') { if (a.t === 'it' && !h.u) { if (!Number.isInteger(a.i) || !useItem(S, p, a.i, a.q == null ? -1 : a.q | 0, a.n)) return false; if (S.ph === h) h.u = 1; return; } if (a.t !== 'go') return false; const d = roll(S, p); S.mv = { p, d, r: d.reduce((x, y) => x + y, 0), path: [S.pl[p].pos], star: [], shop: null }; walk(S); return; }
-      if (h.k === 'rota' && a.t === 'rota' && h.o.includes(a.n)) { S.mv.ch = a.n; walk(S); return; } if (h.k === 'jt' && a.t === 'jt') { h.got[p] = { it: Number.isInteger(a.it) && S.pl[p].it[a.it] ? a.it : -1, q: a.q == null ? -1 : a.q | 0, n: a.n | 0, r: [1, 2].includes(a.r) ? a.r : 0 }; if (all(alive(S))) together(S); return; } if (h.k === 'esc' && a.t === 'esc') return choose(S, p, a.c);
+      const h = S.ph, all = L => L.every(q => q in h.got); if (h.k === 'vez') { if (a.t === 'it' && !h.u) { if (!Number.isInteger(a.i) || !useItem(S, p, a.i, a.q == null ? -1 : a.q | 0, a.n)) return false; if (S.ph === h) h.u = 1; return; } if (a.t !== 'go') return false;
+        if (a.b) {
+          const o = blocos(S, p).find(b => b.k === a.b);
+          if (h.u || !o) return false;
+          construir(S, [[p, o]]);
+        }
+        const d = roll(S, p); S.mv = { p, d, r: d.reduce((x, y) => x + y, 0), path: [S.pl[p].pos], star: [], shop: null }; walk(S); return; }
+      if (h.k === 'rota' && a.t === 'rota' && h.o.includes(a.n)) { S.mv.ch = a.n; walk(S); return; } if (h.k === 'jt' && a.t === 'jt') {
+        if (a.b && (a.it >= 0 || !blocos(S, p).some(o => o.k === a.b))) return false;
+        h.got[p] = { b: a.b || '', it: Number.isInteger(a.it) && S.pl[p].it[a.it] ? a.it : -1, q: a.q == null ? -1 : a.q | 0, n: a.n | 0, r: [1, 2].includes(a.r) ? a.r : 0 }; if (all(alive(S))) together(S); return; } if (h.k === 'esc' && a.t === 'esc') return choose(S, p, a.c);
       if (h.k === 'br' && a.t === 'ok') { h.got[p] = 1; if (all(h.m.in)) play(S); return; } if (h.k === 'mg' && a.t === 'mg' && Array.isArray(a.s)) return result(S, a.s); if (h.k === 'voto' && a.t === 'voto') { h.got[p] = Math.max(0, Math.min(h.o.length - 1, a.c | 0)); if (all(alive(S))) { const v = h.o.map((_, i) => Object.values(h.got).filter(x => x === i).length), m = Math.max(...v); mini(S, { g: pick(S, h.o.filter((_, i) => v[i] === m)) }); } return; }
       if (h.k === 'ch' && a.t === 'ch') { h.got[p] = Math.max(0, Math.min(1000, +a.s || 0)); if (all(alive(S))) endTap(S); return; } return false;
     },
     bot(S, p, lv) {
       const h = S.ph, q = S.pl[p]; if (h.k === 'br') return { t: 'ok' }; if (h.k === 'voto') return { t: 'voto', c: ri(S, h.o.length) }; if (h.k === 'ch') return { t: 'ch', s: Math.max(0, Math.min(1000, [0, 380, 560, 720][lv] + (rnd(S) - 0.5) * 520)) }; if (h.k === 'mg') return { t: 'mg', s: S.pl.map(() => ri(S, 1000)) };
-      if (h.k === 'vez') { if (!h.u) { const u = botItem(S, p, lv); if (u) return { t: 'it', i: u[0], q: u[1], n: u[2] }; } return { t: 'go' }; } if (h.k === 'jt') { const u = botItem(S, p, lv); return { t: 'jt', it: u ? u[0] : -1, q: u ? u[1] : -1, n: u ? u[2] : 0, r: hasStar(S) && q.co < S.cfg.cost - 6 ? ri(S, 3) : 0 }; }
-      if (h.k === 'rota') return { t: 'rota', n: route(S, p, h.o, lv === 1 || (hasStar(S) && q.co < S.cfg.cost - 8) ? ri(S, 3) : 0) };
+      if (h.k === 'vez' || h.k === 'jt') {
+        if (h.u) return { t: 'go' };
+        const b = botBloco(S, p, lv), item = botItem(S, p, lv);
+        const urgent = item && ['urubu', 'carona', 'viciado'].includes(q.it[item[0]]);
+        const u = !b || urgent || item && b !== 'quebrar' && rnd(S) < .38 ? item : null;
+        if (h.k === 'vez') return u ? { t: 'it', i: u[0], q: u[1], n: u[2] } : { t: 'go', b };
+        return { t: 'jt', b: u ? '' : b, it: u ? u[0] : -1, q: u ? u[1] : -1, n: u ? u[2] : 0, r: hasStar(S) && q.co < S.cfg.cost - 6 ? ri(S, 3) : 0 }; }
+      if (h.k === 'rota') {
+        if (!S.torres || lv === 1) return { t: 'rota', n: route(S, p, h.o, lv === 1 || (hasStar(S) && q.co < S.cfg.cost - 8) ? ri(S, 3) : 0) };
+        const valor = n => {
+          const a = trecho(S, p, n, h.r), estrela = hasStar(S), d = estrela ? starD(S, n) : PM.dist(MP(S), 0, S.ob)[n];
+          const compra = estrela && q.co - a.taxa >= S.cfg.cost && d < h.r;
+          return d * (estrela && q.co < S.cfg.cost ? .25 : 1) + a.taxa + (a.aviso ? 3 : 0) - (compra ? 20 : 0);
+        };
+        return { t: 'rota', n: h.o.slice().sort((a, b) => valor(a) - valor(b))[0] };
+      }
       const [k, L] = h.o[p]; if (k === 'loja') { const near1 = hasStar(S) && q.co >= S.cfg.cost && starD(S, q.pos) < 12; let b = -1, bv = 0; L.forEach((x, i) => { if (IT[x].c > q.co || (near1 && q.co - IT[x].c < S.cfg.cost)) return; const v = { carona: q.co - IT[x].c >= S.cfg.cost - 4 ? 9 : 2, urubu: q.co > 29 && foes(S, p).some(y => S.pl[y].st) ? 10 : 0, viciado: 5, turbo: 5, bigorna: 5, luva: 4, rojao: 5, enxame: 4, mina: 3, casca: 2.5, pastel: q.hp < 6 ? 6 : 1, ima: 5, escudo: 4, troca: 3, nuvem: 3 }[x] + rnd(S) * 3 - IT[x].c * 0.3; if (v > bv) { bv = v; b = i; } }); return { t: 'esc', c: b }; }
       if (k === 'obra') return { t: 'esc', c: ri(S, L.length) }; return { t: 'esc', c: L.indexOf(L.slice().sort((a, b) => S.pl[b].co - S.pl[a].co)[lv > 1 ? 0 : ri(S, L.length)]) };
     },
@@ -206,9 +356,9 @@
       if (k === 'troca') { const f = hasStar(S) ? x => starD(S, S.pl[x].pos) : x => -val(S, x); t = T.slice().sort((a, c) => f(a) - f(c))[0]; v = hasStar(S) ? (rich && sd > 10 && f(t) < 8 ? 6 : 0) : (rankOf(S)[0] !== p ? 5 : 0); } if (k === 'nuvem') { t = T.includes(lead) ? lead : T[0]; v = 2 + rnd(S); } if (k === 'carona') v = rich && sd > 6 ? 10 : 0; if (k === 'urubu') { t = T.slice().sort((a, c) => S.pl[c].st - S.pl[a].st)[0]; v = 11; } if (v > bv) { bv = v; b = [i, t, n]; } }); return b;
   }
   // mapa, minijogos e itens ligados entram na configuração
-  const san = E.sanitize; Object.assign(E.DEF, { pm: 'serra', mgs: MG.ORD.slice(), its: ITS.slice() });
-  E.sanitize = c => { const r = san(c); c = c && typeof c === 'object' ? c : {}; r.pm = PM.ORDER.includes(c.pm) ? c.pm : 'serra'; r.mgs = Array.isArray(c.mgs) ? MG.ORD.filter(g => c.mgs.includes(g)) : MG.ORD.slice(); if (!r.mgs.length) r.mgs = ['moedas']; r.its = Array.isArray(c.its) ? ITS.filter(g => c.its.includes(g)) : ITS.slice(); return r; };
+  const san = E.sanitize; Object.assign(E.DEF, { pm: 'blocos', mgs: MG.ORD.slice(), its: ITS.slice() });
+  E.sanitize = c => { const r = san(c); c = c && typeof c === 'object' ? c : {}; r.pm = PM.ORDER.includes(c.pm) ? c.pm : E.DEF.pm; r.mgs = Array.isArray(c.mgs) ? MG.ORD.filter(g => c.mgs.includes(g)) : MG.ORD.slice(); if (!r.mgs.length) r.mgs = ['moedas']; r.its = Array.isArray(c.its) ? ITS.filter(g => c.its.includes(g)) : ITS.slice(); return r; };
   E.create = (cfg, seats, seed) => { const S = { cfg: E.sanitize(cfg), pl: seats.map(() => ({ out: 0 })), turn: 0, round: 1, ph: { k: '' }, win: null, tm: null, log: [], en: 0, H: { seed: (seed >>> 0) || 1, bag: {} } }; E._c(S); return S; };
-  Object.assign(E, { IT, ITS, WAR, OB, FX, BON, usable, targets, route, starD, at, owner, val, rankOf, NEAR, euc, board, hasStar, MP, foes, HOW: { festa: 'Mais estrelas no fim da festa', equipes: 'A equipe com mais estrelas', pancada: 'Mais nocautes', corrida: 'Primeiro a completar as voltas', copa: 'Mais pontos nos minijogos', vidas: 'Último de pé' } });
+  Object.assign(E, { blocos, terreno, tarifa, trecho, IT, ITS, WAR, OB, FX, BON, usable, targets, route, starD, at, owner, val, rankOf, NEAR, euc, board, hasStar, MP, foes, HOW: { festa: 'Mais estrelas no fim da festa', equipes: 'A equipe com mais estrelas', pancada: 'Mais nocautes', corrida: 'Primeiro a completar as voltas', copa: 'Mais pontos nos minijogos', vidas: 'Último de pé' } });
   if (N_) module.exports = { PARTY: E };
 })(typeof self !== 'undefined' ? self : this);

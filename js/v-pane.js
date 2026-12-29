@@ -23,9 +23,10 @@
 .paneMarcas b{flex:1;background:var(--soft);border-radius:8px;padding:5px;text-align:center;font:17px/1 var(--d)}
 .paneMarcas b.ok{background:#beefd6;color:#0d593b}
 .paneMarcas b.erro{background:#fce1dc;color:#a63c26}
-.paneFios{border:7px solid var(--metal);border-radius:17px;background:var(--metal);display:grid;gap:0}
+.paneFios{position:relative;overflow:hidden;touch-action:none;border:7px solid var(--metal);border-radius:17px;background:var(--metal);display:grid;gap:0}
 .paneFios div{display:flex}
 .paneFios button{position:relative;display:grid;place-items:center;flex:1;min-height:51px;border-radius:12px;background:#2f5161;color:var(--fio);margin:0 2px;box-shadow:inset 0 -4px #11263755}
+.paneFios i{position:absolute;pointer-events:none;height:6px;border-radius:9px;transform-origin:left center;box-shadow:0 1px 3px #112637}
 .paneFios button svg{height:32px;width:32px}
 .paneFios button[aria-pressed=true]{color:var(--metal);background:var(--fio)}
 .paneFios button:disabled{background:#0b2332;color:var(--fio);opacity:1}
@@ -46,10 +47,13 @@
 .paneJogo.paneErro{animation:paneErro .2s}
 @keyframes paneEntra{from{opacity:.5;transform:translateY(-7px)}}
 @keyframes paneErro{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#pan:has(.pane){padding-bottom:max(16px,env(safe-area-inset-bottom))}
 @media(max-height:700px),(max-width:360px){
-  #pan:has(.pane){padding:10px;gap:6px}.pane,.paneJogo{gap:6px}.paneTopo{font-size:16px;gap:5px}.paneTopo output,.paneTopo time{padding:5px 6px;font-size:15px}
-  .pane p{font-size:14px}.paneFios>svg{height:35px}.paneFios button,.paneJogo .btn{min-height:44px}.paneLuzes button{height:44px}.paneRede small{font-size:13px}
+  #pan:has(.pane){padding:10px calc(10px + env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) 10px;gap:6px}
+  .pane,.paneJogo{gap:6px}.paneTopo{font-size:16px;gap:5px}.paneTopo output,.paneTopo time{padding:5px 6px;font-size:15px}
+  .pane p{font-size:14px}.paneFios>svg{height:35px}.paneFios button{min-height:48px}.paneRede small{font-size:13px}
 }
+@media(max-height:340px){.paneFios button,.paneJogo .btn{min-height:44px}.paneLuzes button{height:44px}}
 @media(prefers-reduced-motion:reduce){.paneJogo.paneErro,.panePecas svg{animation:none}}
 `;
   document.head.appendChild(css);
@@ -162,6 +166,45 @@
     return `<div class="paneFios">${linha(0)}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${fios}</svg>${linha(1)}</div>`;
   }
 
+  // A mesma ligação pode ser feita arrastando ou tocando nas duas pontas.
+  function arrastarFio(caixa, ligar) {
+    let inicio, fio;
+    caixa.onpointerdown = e => {
+      const b = e.target.closest('[data-fio]');
+      if (!e.isPrimary || e.button !== 0 || !b || b.disabled) return;
+      delete b.dataset.arrastou;
+      b.setPointerCapture(e.pointerId);
+      inicio = { b, id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    caixa.onpointermove = e => {
+      if (!inicio || e.pointerId !== inicio.id) return;
+      const { b, x, y } = inicio;
+      if (!fio) {
+        if (Math.hypot(e.clientX - x, e.clientY - y) < 10) return;
+        b.dataset.arrastou = '1';
+        fio = document.createElement('i');
+        fio.style.background = b.style.getPropertyValue('--fio');
+        b.closest('.paneFios').appendChild(fio);
+      }
+      const rect = b.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      fio.style.left = (b.offsetLeft + rect.width / 2) + 'px';
+      fio.style.top = (b.offsetTop + rect.height / 2 - 3) + 'px';
+      fio.style.width = Math.hypot(e.clientX - cx, e.clientY - cy) + 'px';
+      fio.style.transform = 'rotate(' + Math.atan2(e.clientY - cy, e.clientX - cx) + 'rad)';
+    };
+    caixa.onpointercancel = caixa.onpointerup = e => {
+      if (!inicio || e.pointerId !== inicio.id) return;
+      const { b } = inicio;
+      inicio = null;
+      if (!fio) return;
+      fio.remove(); fio = null;
+      if (e.type === 'pointercancel') return;
+      const fim = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-fio]');
+      if (fim && !fim.disabled && caixa.contains(fim) && fim.dataset.fio[0] !== b.dataset.fio[0]) ligar(b, fim);
+    };
+  }
+
   function controles(g, d, a, r, sel, ic) {
     const i = a.length;
     if (g === 'cabos') return tomadas(d, r, sel, ic);
@@ -190,7 +233,8 @@
 
     async function ask(S, h, p) {
       para();
-      const minha = vez, g = S.prova, [nome, , dica] = E.PROVAS[g], valor = E.dobro(S);
+      const minha = vez, g = S.prova, [nome, , regra] = E.PROVAS[g], valor = E.dobro(S);
+      const dica = g === 'cabos' ? 'Ligue símbolos iguais. Arraste ou toque nas duas pontas.' : regra;
       if (A.mine().length > 1) {
         await A.handoff(p, dica);
         if (minha !== vez || !A.still(S)) return;
@@ -230,8 +274,7 @@
         }
         quadro = requestAnimationFrame(anima);
       };
-      caixa.onclick = e => {
-        const b = e.target.closest('button');
+      const aciona = (b, marca) => {
         if (!b || b.disabled || minha !== vez || !A.still(S)) return;
         if (b.dataset.op === 'fim' || performance.now() >= prazo) return envia();
         let x;
@@ -243,7 +286,7 @@
           }
           x = l === 1 ? sel[1] * 10 + i : i * 10 + sel[1];
           sel = null;
-        } else x = g === 'pressao' ? ponteiro : +b.dataset.op;
+        } else x = g === 'pressao' ? marca ?? ponteiro : +b.dataset.op;
         const antes = r;
         a.push(x);
         r = E.calcula(g, d, a);
@@ -255,6 +298,17 @@
         mostra();
         if (!ok) { caixa.classList.remove('paneErro'); void caixa.offsetWidth; caixa.classList.add('paneErro'); }
         A.act({ t: 'parcial', r: S.round, p, a });
+      };
+      // Em Pressão, conte a posição vista ao encostar, sem o atraso de levantar o dedo.
+      let marca;
+      if (g === 'pressao') caixa.onpointerdown = e => { if (e.isPrimary) marca = ponteiro; };
+      if (g === 'cabos') arrastarFio(caixa, (b, fim) => {
+        sel = b.dataset.fio.split(',').map(Number);
+        aciona(fim);
+      });
+      caixa.onclick = e => {
+        const b = e.target.closest('button');
+        if (b && !(e.detail && b.dataset.arrastou)) aciona(b, e.detail ? marca : null);
       };
       if (r.fim) return envia();
       visor(g, r.pt, 0, valor); mostra(); anima();

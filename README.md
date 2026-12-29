@@ -1,9 +1,14 @@
 # Rolê de Tabuleiro
 
-Quarenta jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e salas online. A sala é a mesma para todos: dá para trocar de jogo sem ninguém sair, ou montar uma "Noite de jogos" com placar.
+Quarenta e cinco jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e salas online. A mesma sala permite trocar de jogo, sortear uma Noite de Jogos ou montar um campeonato com etapas e times.
 
 | Jogo | Pessoas | Modos |
 |---|---|---|
+| Briga de Mola | 2 a 8 | Circuito, Boia à deriva, Carga solta, Trinca de molas |
+| Chapa Quente | 2 a 4 | Cooperativo, leve a turbo |
+| Docas a Mil | 2 a 4 | Cooperativo, leve a turbo |
+| Poção em Dobro | 2 a 4 | Cooperativo, leve a turbo |
+| Plantão Verde | 2 a 4 | Cooperativo, leve a turbo |
 | Arena Neon | 2 a 8 | Circuito, Ricochete, Órbita, Sem chão |
 | Mira Relâmpago | 2 a 8 | Circuito, Precisão, Turbo |
 | Pane na Fábrica | 2 a 8 | Turno, Turbo |
@@ -47,9 +52,41 @@ Quarenta jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e s
 
 Sobrou gente além do limite do jogo? Assiste e entra na próxima.
 
-## Novos jogos
+## Campeonatos
 
-O filtro **Novos** reúne os quatro jogos. Também dá para abrir cada um pelo endereço da página com o parâmetro `jogo`. Todos têm bots e entram na Noite de Jogos.
+1. Abra uma sala local ou online e toque em **Criar campeonato** na aba **Jogadores**.
+2. Dê um nome à competição. Jogue individualmente ou distribua os participantes entre dois, três ou quatro times. Use **Equilibrar** para dividir a turma automaticamente.
+3. Monte de uma a oito etapas. É possível repetir jogos, trocar a ordem e definir de 5 a 50 pontos por vitória em cada etapa. A sala avisa se algum jogo exige mais ou menos participantes.
+4. Salve e comece. Depois de cada jogo, toque no nome de um participante ou time para ver os pontos de cada etapa. O anfitrião avança para o próximo jogo ou encerra o campeonato.
+
+| Resultado | Prêmio da etapa |
+|---|---|
+| Individual | 100%, 60%, 40%, 20% e 20% do primeiro ao quinto lugar. Demais colocações recebem zero. |
+| Empate declarado pelo jogo | 40% para cada participante |
+| Partida com equipes do próprio jogo | 100% para os vencedores e 20% para os demais |
+| Cooperativo | 100% para toda a equipe se cumprir a meta e zero se o tempo acabar antes |
+
+Cada time soma a média dos pontos dos integrantes. Em jogos individuais, cada pessoa contribui com sua própria colocação. Em jogos com equipes compatíveis, como o Rolê Party com dois times iguais, o jogo usa a formação escolhida. A classificação da sala é independente do ranking das contas.
+
+Arena Neon e Briga de Mola aceitam até quatro times. Nas arenas de sobrevivência, vale a melhor marca do time. Nas provas de pontos, vale a média dos integrantes.
+
+Quem se reconecta durante o campeonato recupera o lugar e os pontos. Quem chega depois do início assiste até o encerramento e pode jogar quando a sala voltar a abrir.
+
+## Cooperativos
+
+Abra **Cooperativos** para jogar com amigos ou com bots. Toque no nome de uma bancada para andar até ela e fazer a tarefa. No mesmo aparelho, toque no retrato para mudar de personagem enquanto o colega continua andando. Os turnos duram 45, 75 ou 120 segundos. Todos compartilham a meta e o relógio.
+
+- **Chapa Quente** (`/?jogo=chapa`) tem duas comandas simultâneas e seis receitas. Grelhe a carne, monte o lanche na mesa certa e leve o prato pronto ao balcão.
+- **Docas a Mil** (`/?jogo=docas`) exige carregar barcos e acionar o farol antes que expire o prazo. Despachar os dois juntos rende um selo extra.
+- **Poção em Dobro** (`/?jogo=pocao`) pede que duas pessoas acendam caldeirões diferentes. Com Sol e Lua acesos, vá ao altar.
+- **Plantão Verde** (`/?jogo=horta`) tem três canteiros. Regue os brotos, use joaninhas contra pulgões, adube e leve a colheita à feira.
+
+## Ação, festa e cartas
+
+O filtro **Novos** reúne os destaques. Todos têm bots e entram nos campeonatos.
+
+- **Briga de Mola** (`/?jogo=briga`) tem três arenas e três vidas por rodada. Aproxime-se, toque em **Agarrar**, mire com a alavanca e toque em **Lançar**. Para escapar, pule duas vezes. As arenas também aparecem entre os 47 minijogos do Rolê Party.
+- **Rolê Party** (`/?jogo=party`) ganhou a **Vila dos Blocos**, com 46 casas, pontes, túnel e uma hélice que derruba andares. Gaste blocos para erguer ou reforçar uma torre, abrir caminho ou acelerar no dado. A primeira torre rival encontrada cobra duas moedas por andar. Selecione **Construtores** para jogar oito rodadas. Em **Regras**, as torres podem ser ativadas nos outros tabuleiros.
 
 - **Arena Neon** (`/?jogo=neon`) reúne duelos e partidas de até oito pessoas em tempo real. Segure **Atirar** para disparar contra o rival mais próximo e pule para desviar. No teclado, use WASD, E e Espaço. A segunda pessoa usa as setas, Shift direito e Enter. No Ricochete, acertar depois de quicar vale o dobro. Em Órbita, dispute o círculo dourado. Em Sem chão, fique na ilha que encolhe. As três provas também entram no Rolê Party.
 - **Mira Relâmpago** (`/?jogo=mira`) é um desafio de tiro em primeira pessoa por turnos. Toque ou clique nos alvos móveis. O centro e os discos dourados dão bônus. A cada seis tiros, o lançador recarrega. Todos enfrentam o mesmo percurso na série.
@@ -117,9 +154,12 @@ docker compose exec role-magnata node contas.js senha "Apelido da pessoa"   # mo
 | `js/lapis.js` | Desenhar com o dedo e repetir o desenho traço a traço (Rabisco e Disse me Disse). |
 | `js/w-cah.js` | Baralho oficial de Cartas Contra a Humanidade em português, © Cards Against Humanity, LLC, licença CC BY-NC-SA 4.0. Exige crédito e proíbe uso comercial: não cobre pelo jogo nem ponha anúncio com este baralho ligado. |
 | `js/w-data.js` | Frases e respostas dos dois baralhos, categorias e dicionário dos bots do Stop. É aqui que se acrescentam cartas. |
-| `js/p-core.js`, `js/f-core.js`, `js/n-core.js` | Motor e regras dos 44 minijogos em tempo real do Rolê Party. |
-| `js/g-neon.js`, `js/g-mira.js`, `js/g-pane.js`, `js/g-reinos.js` | Regras das partidas dos quatro jogos novos. Cada arquivo tem uma vista correspondente com o prefixo `v-`. |
-| `js/p-maps.js`, `js/p-board.js` | Rolê Party: os seis tabuleiros e as regras, itens, obras e bots. |
+| `js/p-core.js`, `js/f-core.js`, `js/n-core.js`, `js/b-core.js` | Motor e regras dos 47 minijogos em tempo real do Rolê Party. |
+| `js/g-neon.js`, `js/g-mira.js`, `js/g-pane.js`, `js/g-reinos.js` | Regras de Arena Neon, Briga de Mola, Mira Relâmpago, Pane na Fábrica e Reinos de Bolso. Cada arquivo tem uma vista correspondente com o prefixo `v-`. |
+| `js/copa.js`, `js/v-copa.js` | Configuração, validação, pontuação e classificação dos campeonatos. |
+| `js/g-coop.js`, `js/c-*.js`, `js/v-coop.js` | Motor comum, quatro jogos cooperativos e interface de toque. A sala calcula movimentos, ações e prazos a cada décimo de segundo. |
+| `js/b-scene.js` | Cenários e animação das luvas de Briga de Mola. |
+| `js/p-maps.js`, `js/p-board.js` | Os sete tabuleiros do Rolê Party e as regras, itens, obras e bots. |
 | `js/p-scene.js`, `js/p-arena.js`, `js/p-view.js` | Rolê Party: cenários, arenas, controles e telas. |
 | `js/views2.js`, `js/v-pool.js` | O mesmo para os jogos novos; `v-pool.js` cuida da sinuca. |
 | `js/views.js` | Tabuleiro 3D, animações e jogadas na tela de cada um dos sete. |
@@ -149,12 +189,12 @@ Cada aparelho simula o próprio boneco e manda a posição 12 vezes por segundo;
 
 ## Testes dos novos jogos
 
-Rode `npm test` para conferir regras, bots, limites de tempo, restauração e sigilo das mãos. Para simular as arenas com três aparelhos e 90 ms de atraso, rode `node tools/atraso.js rebote,orbita,borda 90`.
+Rode `npm test` para conferir regras, bots, limites de tempo, restauração e sigilo das mãos. Para simular as arenas com três aparelhos e 90 ms de atraso, rode `node tools/atraso.js rebote,orbita,borda,boia,carga,molas 90`.
 
 ## Limites conhecidos
 
 - Nos minijogos a pontuação é medida no aparelho de cada um. Entre amigos é o que basta; para ranking valendo algo, a pontuação precisaria ser validada no servidor.
-- Na Arena Neon, o aparelho líder calcula os acertos e envia o resultado ao servidor. Em Mira Relâmpago, o servidor refaz a trajetória dos alvos com a posição e o instante que o navegador envia. Esses jogos são para partidas entre amigos e não impedem a automação dos controles.
+- Na Arena Neon e em Briga de Mola, o aparelho líder calcula os acertos e envia o resultado ao servidor. Em Mira Relâmpago, o servidor refaz a trajetória dos alvos com a posição e o instante que o navegador envia. Esses jogos são para partidas entre amigos e não impedem a automação dos controles.
 - Reiniciar o processo encerra as partidas em andamento.
 - No dominó, o servidor próprio só manda a cada um a sua mão. Na sala do Claude a mão viaja embaralhada, mas alguém com conhecimento técnico conseguiria ler.
 

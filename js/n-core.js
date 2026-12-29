@@ -12,7 +12,7 @@
     return [3.2 * Math.sin(a), 2.8 * Math.sin(2 * a)];
   };
   const mira = (w, p) => {
-    const [q, dist] = near(w, p, q => q.y > -0.3);
+    const [q, dist] = near(w, p, q => q.y > -0.3 && M.foe(w,p.i,q.i));
     if (!q) return p.a;
     const t = Math.min(0.21, dist * 0.055);
     return Math.atan2(q.x + q.vx * t - p.x, q.z + q.vz * t - p.z);
@@ -91,7 +91,7 @@
         if (!w.lead) continue;
         for (const i of w.L) {
           const p = w.P[i];
-          if (b.i === i || !p.al || p.inv > 0 || w.t < w.D.escudo[i] || p.y > 0.64 || p.y < -0.3) continue;
+          if (!M.foe(w,b.i,i) || !p.al || p.inv > 0 || w.t < w.D.escudo[i] || p.y > 0.64 || p.y < -0.3) continue;
           if (Math.hypot(b.x - p.x, b.z - p.z) > 0.54) continue;
           w.D.escudo[i] = w.t + 0.52;
           placar[b.i] += b.quicou ? 2 : 1;
@@ -105,7 +105,7 @@
     score: (w, p) => w.K.final ? w.K.final[p.i] : pontos(w, p),
     live: (w, p) => String(w.def.score(w, p)),
     bot(w, p, dt) {
-      const [q, d] = near(w, p), m = p.m;
+      const [q, d] = near(w, p, q => M.foe(w,p.i,q.i)), m = p.m;
       if (!q) return go(p, 0, 0);
       if (!m.ate || w.t > m.ate) {
         m.ate = w.t + 0.4 + 0.6 * w.rr();

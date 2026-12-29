@@ -1,5 +1,6 @@
 // três aparelhos simulados com atraso: compara posições, quem está vivo e o placar final
 require('../js/n-core.js');
+require('../js/b-core.js');
 const M=require('../js/p-core.js');const ids=process.argv[2]&&process.argv[2]!=='*'?process.argv[2].split(','):M.ORD,LAT=+process.argv[3]||90,HZ=12,N=+process.argv[4]||6;
 for(const id of ids){const d=M.DEF[id],n=6;if(n<d.min)continue;let pe=[],al=0,tot=0,win=0,sc=0,g=0,big=0,dbl=0;for(let r=0;r<N;r++){const tm=d.cat==='times'?[0,1,0,1,0,1]:null,o={tm,one:d.cat==='um'?r%n:null,lv:2};const W=[0,1,2].map(k=>M.world(id,r*31+7,n,{...o,lead:k===0}));const own=i=>i<4?0:i-3;W.forEach((w,k)=>w.P.forEach((p,i)=>{p.own=own(i)===k?1:0}));const Q=[];let t=0,k=0;const off=[0,.05,-.04];
  while(!(W.every(w=>w.end))&&t<90){t+=1/60;k++;W.forEach((w,a)=>{w.P.forEach(p=>{});const od=w.def.rem;w.def.rem=undefined;for(const p of w.P)if(!p.own)M.glide(w,p,1/60);M.tick(w,1/60);w.fx.length=0;w.def.rem=od;});

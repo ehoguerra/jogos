@@ -3,6 +3,59 @@
   'use strict';
   const T = root.THREE, Sc = root.RMScenery, PS = root.RMPScene, PM = root.RMPMaps, MM = root.RMMini, AR = root.RMArena, { REG } = root.RMCore, { Kit, MAT } = Sc, { ease, back: bk, out3 } = root.RMStage, { VW, HOWTO } = root.RMViews, hyp = Math.hypot, TAU = Math.PI * 2, V3 = (x, y, z) => new T.Vector3(x, y, z), TS = 2.1;
   const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, glow = (c, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1, side: T.DoubleSide });
+  const ACAO = {
+    erguer: ['stack', 'Erguer torre'], mover: ['swap', 'Mover torre'], subir: ['stairs', 'Mais um andar'],
+    quebrar: ['hammer', 'Quebrar andar'], saltar: ['sneaker-move', 'Impulso +2'],
+  };
+  const css = document.createElement('style');
+  css.textContent = `
+.its.ptPecas button,.ptAcoes button{justify-content:center;flex-direction:column;gap:3px;text-align:center;padding:7px 2px;overflow-wrap:anywhere}
+.ptPecas [data-blocos]{background:#d4f5e9;color:#135844}
+.ptPecas [data-blocos]:disabled{opacity:.55}
+.ptAcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ptAcoes button{display:flex;padding:7px;background:#edf3fc;color:#163963;min-height:74px;border-radius:13px}
+.ptAcoes button[data-b=quebrar]{color:#912e24;background:#ffe6dc}
+.ptAcoes button[data-b=saltar]{color:#6a4610;background:#fff2be}
+.ptAcoes button:active{transform:translateY(2px)}
+.ptAcoes b{display:flex;align-items:center;gap:4px;font:17px/1.1 var(--d)}
+.ptAcoes small{font-size:13px;font-weight:800;line-height:1.15}
+.ptAcoes button:only-child{grid-column:1/-1}
+.ptRotas{gap:6px}.ptRotas .ptRisco{color:#a33224}
+#pan .ptRotas button{padding-inline:3px}
+#pan .rt{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#pan .rt button{min-height:44px;padding:4px}
+@media(max-width:410px),(max-height:525px){
+ #pan:has(.ptPecas,.ptAcoes,.ptRotas){gap:7px;padding:9px calc(9px + env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) 9px}
+ .its.ptPecas{gap:4px}.its.ptPecas button{min-height:48px;font-size:13px;gap:2px;padding:4px 2px}
+ .ptPecas button svg{height:21px;width:21px}
+ .ptAcoes b{font-size:14px}.ptAcoes button{padding:5px 4px;min-height:64px}
+ .ptAcoes small,.ptRotas small{font-size:12px}.ptRotas b{font-size:16px}
+ #pan:has(.ptPecas) #roll{min-height:50px;font-size:20px}
+ #pan:has(.ptPecas,.ptAcoes,.ptRotas) .st p{font-size:13px;line-height:1.15}
+}
+@media(max-height:525px) and (max-width:620px){
+ .its.ptPecas button{font-size:12px}
+ #pan:has(.ptPecas) #roll{font-size:18px;padding-inline:5px}
+ .ptAcoes b svg{display:none}
+}
+`;
+  document.head.appendChild(css);
+
+  function torre(cor, andares) {
+    const k = new Kit(), topo = .12 + andares * .36;
+    k.box(.74, .12, .74, '#302946', 0, .06, 0);
+    for (let j = 0; j < andares; j++) {
+      const y = .12 + .36 * j;
+      k.box(.645, .315, .645, cor, 0, y + .17, 0)
+        .box(.6, .04, .6, '#fff3ca', 0, y + .34, 0);
+      for (const l of [-1, 1]) k.box(.1, .15, .035, '#fff4a8', .15 * l, y + .17, .326);
+    }
+    for (const x of [-.15, .15]) for (const z of [-.15, .15]) k.cyl(.097, .097, .085, cor, x, topo, z, 10);
+    k.cyl(.033, .033, .62, '#35304b', -.2, topo, 0, 7)
+      .box(.43, .26, .054, cor, .03, topo + .33, 0)
+      .box(.115, .115, .061, '#fff', 0, topo + .33, 0, 0, 0, Math.PI / 4);
+    return k.mesh();
+  }
   const TD = { m: 'Casa azul: ganha 3 moedas.', p: 'Casa vermelha: perde 3 moedas.', i: 'Presente: ganha um item.', l: 'Loja: quem passa pode comprar.', s: 'Surpresa: pode ser boa ou ruim.', d: 'Duelo: desafie alguém valendo moedas.', x: 'Espinhos: perde 3 de vida.', o: 'Terreno vazio: construa uma obra.', c: 'Cura: recupera 5 de vida e 2 moedas.', g: 'Largada: passou, ganhou 5 moedas.', fonte: 'Fonte: quem para ganha 6 moedas.', canhao: 'Canhão: atira a cada rodada.', barraca: 'Barraca: quem passa pode comprar.', posto: 'Posto de saúde: recupera 5 de vida.' };
   const starGeo = () => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.3 : 0.66; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new T.ExtrudeGeometry(s, { depth: 0.18, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 3 }).translate(0, 0, -0.09); };
   const G = { // modelos dos itens
@@ -25,13 +78,29 @@
     // peças que mudam: armadilhas, obras, estrelas e marcas de perigo
     function props(now) {
       const w = {}; (V.tr || []).forEach(t => { w['t' + t[1] + t[0]] = () => { const m = new T.Mesh(gm(t[0]), MAT()), q = pos(t[1]); m.position.set(q.x + 0.55, q.y, q.z + 0.45); m.userData.keep = 1; m.userData.s = 1.05; return m; }; });
+      (V.torres || []).forEach((t, p) => {
+        if (!t) return;
+        const [n, h] = t;
+        w['b' + p + '-' + n + '-' + h] = () => {
+          const m = torre(A.cols()[p], h), q = pos(n), v = pos(MP.nx[n][0]);
+          const a = Math.atan2(v.z - q.z, v.x - q.x), sinal = Math.cos(a) < 0 ? -1 : 1;
+          m.position.set(q.x + .75 * sinal * Math.sin(a), q.y, q.z - .75 * sinal * Math.cos(a));
+          m.userData.k = 'torre';
+          return m;
+        };
+      });
       (V.ob || []).forEach(o => { w['o' + o.join()] = () => { const c = A.cols()[o[2]], m = o[0] === 'ponte' ? new T.Mesh(PS.bridge(MP.X[MP.sl[o[1]][0]], MP.X[MP.sl[o[1]][1]], c), MAT()) : new T.Mesh(PS.work(o[0], c), MAT()); if (o[0] !== 'ponte') { const q = MP.X[o[1]], n = MP.X[MP.nx[o[1]][0]], a = Math.atan2(n[0] - q[0], n[1] - q[1]) + Math.PI / 2, sd = [1, -1].map(s => [q[0] + Math.sin(a) * 1.35 * s, q[1] + Math.cos(a) * 1.35 * s]).sort((x, y) => Math.min(...MP.X.map(r => hyp(r[0] - y[0], r[1] - y[1]))) - Math.min(...MP.X.map(r => hyp(r[0] - x[0], r[1] - x[1]))))[0]; m.position.set(sd[0], Math.max(B.hf(...sd), q[2] - 0.6), sd[1]); m.rotation.y = Math.atan2(q[0] - sd[0], q[1] - sd[1]); B.face(o[1], o[0]); } m.castShadow = true; m.userData.k = o[0]; m.userData.n = o[1]; return m; }; });
-      for (const k in things) if (!w[k]) { st.world.remove(things[k]); delete things[k]; } for (const k in w) if (!things[k]) { const m = things[k] = w[k](); st.world.add(m); const s = m.userData.s || 1; m.scale.setScalar(s); if (!now) { st.anim(520, u => { m.scale.setScalar(Math.max(0.01, bk(u)) * s); if (u >= 1) st.shadow(); }); } else st.shadow(); }
+      for (const k in things) if (!w[k]) {
+        st.world.remove(things[k]);
+        if (things[k].userData.k === 'torre') things[k].geometry.dispose();
+        delete things[k];
+      }
+      for (const k in w) if (!things[k]) { const m = things[k] = w[k](); st.world.add(m); const s = m.userData.s || 1; m.scale.setScalar(s); if (!now) { st.anim(520, u => { m.scale.setScalar(Math.max(0.01, bk(u)) * s); if (u >= 1) st.shadow(); }); } else st.shadow(); }
       (V.star || []).forEach((n, i) => { if (!stars[i]) { stars[i] = new T.Mesh(sg, new T.MeshLambertMaterial({ color: '#ffd23f', emissive: '#c08000', emissiveIntensity: 0.6 })); stars[i].castShadow = true; tb.add(stars[i]); } if (!stars[i].fly) { stars[i].n = n; stars[i].visible = true; } }); for (let i = (V.star || []).length; i < stars.length; i++) stars[i].visible = false;
       const z = V.hz && V.hz.t > V.round ? V.hz.z : []; const o = new T.Object3D(); z.forEach((n, i) => { const q = pos(n); o.position.set(q.x, q.y + 0.03, q.z); o.updateMatrix(); marks.setMatrixAt(i, o.matrix); }); marks.count = z.length; marks.instanceMatrix.needsUpdate = true;
     }
     async function dice(p, d) { // bloco com número em cima da cabeça
-      const c = blk.cv.getContext('2d'), draw = (n, col) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 128, 128); c.strokeStyle = col; c.lineWidth = 16; c.strokeRect(8, 8, 112, 112); c.fillStyle = '#2b1a2e'; c.font = '86px "Lilita One"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 64, 69); blk.tx.needsUpdate = true; }, g = tk[p], col = A.cols()[p]; let tot = 0; for (const [i, n] of d.entries()) { if (i === 2 || (d.length === 2 && i === 1 && V.cfg.mode === 'corrida' && n < 4)) { tot += n; F(p, `+${n} impulso`, 'up'); await A.wait(300); continue; } blk.m.visible = true; let last = 0; await st.anim(520, u => { blk.m.position.copy(g.position).add(V3(0, 2.5 + Math.sin(u * 9) * 0.06, 0)); blk.m.rotation.y = u * 8; blk.m.scale.setScalar(Math.min(1, u * 5)); const k = Math.floor(u * 11); if (k !== last) { last = k; draw(1 + Math.floor(Math.random() * V.cfg.dado), col); A.X.play('tick'); } }); draw(n, '#ffc928'); A.X.play('die'); blk.m.rotation.y = 0; const y0 = g.position.y; g.busy = 1; await st.anim(240, u => { g.position.y = y0 + Math.sin(u * Math.PI) * 0.75; blk.m.position.y = y0 + 2.5 + (u > 0.4 ? Math.sin((u - 0.4) / 0.6 * Math.PI) * 0.5 : 0); if (u >= 1) g.busy = 0; }); tot += n; await A.wait(200); } st.anim(200, u => { blk.m.scale.setScalar(1 - u); if (u >= 1) blk.m.visible = false; }); if (d.length > 1) F(p, String(tot), ''); }
+      const c = blk.cv.getContext('2d'), draw = (n, col) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 128, 128); c.strokeStyle = col; c.lineWidth = 16; c.strokeRect(8, 8, 112, 112); c.fillStyle = '#2b1a2e'; c.font = '86px "Lilita One"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 64, 69); blk.tx.needsUpdate = true; }, g = tk[p], col = A.cols()[p]; let tot = 0; for (const [i, n] of d.entries()) { if (i === 2 || (i === 1 && V.pl[p].salto) || (d.length === 2 && i === 1 && V.cfg.mode === 'corrida' && n < 4)) { tot += n; F(p, `+${n} impulso`, 'up'); await A.wait(300); continue; } blk.m.visible = true; let last = 0; await st.anim(520, u => { blk.m.position.copy(g.position).add(V3(0, 2.5 + Math.sin(u * 9) * 0.06, 0)); blk.m.rotation.y = u * 8; blk.m.scale.setScalar(Math.min(1, u * 5)); const k = Math.floor(u * 11); if (k !== last) { last = k; draw(1 + Math.floor(Math.random() * V.cfg.dado), col); A.X.play('tick'); } }); draw(n, '#ffc928'); A.X.play('die'); blk.m.rotation.y = 0; const y0 = g.position.y; g.busy = 1; await st.anim(240, u => { g.position.y = y0 + Math.sin(u * Math.PI) * 0.75; blk.m.position.y = y0 + 2.5 + (u > 0.4 ? Math.sin((u - 0.4) / 0.6 * Math.PI) * 0.5 : 0); if (u >= 1) g.busy = 0; }); tot += n; await A.wait(200); } st.anim(200, u => { blk.m.scale.setScalar(1 - u); if (u >= 1) blk.m.visible = false; }); if (d.length > 1) F(p, String(tot), ''); }
     const step = async (p, path, snd) => { const g = tk[p]; for (let i = 1; i < path.length; i++) { V.pl[p].pos = path[i]; if (snd) A.X.play('step'); await st.hop(g, pos(path[i]), 205, 0.55); } st.face1(g, 0.15); };
     const take = (p, k) => { const L = V.pl[p].it, i = L.indexOf(k); if (i >= 0) L.splice(i, 1); }, swap = (a, b, x, y) => { const f = async (p, n) => { const g = tk[p]; g.busy = 1; await st.anim(280, u => g.scale.setScalar(Math.max(0.01, 1 - u))); V.pl[p].pos = n; const q = pos(n); g.position.set(q.x, q.y, q.z); st.puff({ v: at(n).add(V3(0, 0.5, 0)) }); await st.anim(280, u => g.scale.setScalar(Math.max(0.01, bk(u)))); g.busy = 0; }; return Promise.all([f(a, x), f(b, y)]); };
     const fly = (m, a, b, ms, h, spin) => st.anim(ms, u => { m.position.lerpVectors(a, b, u); m.position.y += Math.sin(u * Math.PI) * h; if (spin) m.rotation.y = u * spin; else m.lookAt(V3(b.x, b.y + Math.cos(u * Math.PI) * h * 3, b.z)); });
@@ -56,6 +125,8 @@
     const podium0 = () => { if (pod) podium(); };
 
     return {
+      // A decisão de outra pessoa não deve fechar o seletor de item ou de bloco.
+      get keep() { return V?.ph.k === 'jt'; },
       all: 1, bob: p => pod ? [] : tk[p] ? [tk[p]] : [], unit: () => '', unitC: () => 'moedas', prize: () => '1º ganha 10 moedas.', free() { shut(); const w = document.querySelector('.wipe'); if (w) w.remove(); }, get arena() { return ar; },
       build(S) {
         V = S; const c = S.cfg, id = c.pm; MP = PM.MAPS[id]; pod = c.mode === 'copa' ? 1 : c.mode === 'vidas' ? 2 : 0; things = {}; stars = []; tb = st.setTable(c, A.light(), 27, 19.5, { bare: 1, none: 1, skin: PS.SK[id] }); B = PS.board(id, tb, st); sg = starGeo(); marks = new T.InstancedMesh(new T.RingGeometry(0.6, 0.98, 28).rotateX(-Math.PI / 2), glow('#ff3b2e', 0.7), 48); marks.count = 0; marks.frustumCulled = false; tb.add(marks); st.sun.shadow.normalBias = 0.05;
@@ -67,10 +138,50 @@
       sync(S, now) { V = S; if (ar && !(S.ph.m && S.ph.m.sd === ar.m.sd)) shut(); stack(now); if (!pod) { props(now); if (now && !ar) { const m = A.mine()[0]; look(S.jt ? (m != null ? m : -1) : S.turn, 10); if (fp < 0) wide(); } } if (ar) { ar.S = S; } },
       score: (S, p) => { const q = S.pl[p], m = S.cfg.mode, i = A.ic; return m === 'copa' ? `${q.co} <small>pts</small>` : m === 'vidas' ? `${q.hp}${i('heart')}` : m === 'corrida' ? `${Math.min(q.lap + 1, S.cfg.vol)}ª <small>volta</small>` : `${q.st}${i(m === 'pancada' ? 'hand-fist' : 'star')} ${q.co}${i('coins')}`; }, bar: (S, p) => S.cfg.mode === 'copa' || S.cfg.mode === 'vidas' ? -1 : S.pl[p].hp / S.cfg.hp, hold: (S, p) => S.pl[p].it.map(k => A.ic(E.IT[k].ic)).join('') + (S.pl[p].sh ? A.ic('shield') : ''), outT: 'fora',
       res: (S, p) => { const q = S.pl[p], m = S.cfg.mode; return m === 'copa' ? pl(q.co, 'ponto', 'pontos') : m === 'vidas' ? (q.out ? `saiu na rodada ${q.ot}` : pl(q.hp, 'vida', 'vidas')) : m === 'pancada' ? `${pl(q.st, 'nocaute', 'nocautes')}, ${q.dm} de dano` : m === 'corrida' ? pl(q.lap, 'volta', 'voltas') : S.win ? `${q.st}${A.ic('star')} ${q.co}${A.ic('coins')}` : `${pl(q.st, 'estrela', 'estrelas')}, ${pl(q.co, 'moeda', 'moedas')}`; },
-      det: (S, p) => { const q = S.pl[p]; return pod ? '' : `<p class="note">Vida ${q.hp} de ${S.cfg.hp}. ${pl(q.mg, 'minijogo vencido', 'minijogos vencidos')}, ${pl(q.ko, 'nocaute', 'nocautes')}, ${pl(q.an, 'casa andada', 'casas andadas')}.</p>${q.it.length ? `<div class="itl">${q.it.map(k => `<div>${A.ic(E.IT[k].ic)}<span><b>${E.IT[k].n}</b>${E.IT[k].d}</span></div>`).join('')}</div>` : '<p class="note">Sem itens.</p>'}`; },
+      det: (S, p) => { const q = S.pl[p]; return pod ? '' : `<p class="note">Vida ${q.hp} de ${S.cfg.hp}. ${pl(q.mg, 'minijogo vencido', 'minijogos vencidos')}, ${pl(q.ko, 'nocaute', 'nocautes')}, ${pl(q.an, 'casa andada', 'casas andadas')}.</p>${S.torres ? `<p class="note">${pl(q.bl, 'bloco', 'blocos')} · ${S.torres[p] ? 'Torre com ' + pl(S.torres[p][1], 'andar', 'andares') : 'Sem torre'}</p>` : ''}${q.it.length ? `<div class="itl">${q.it.map(k => `<div>${A.ic(E.IT[k].ic)}<span><b>${E.IT[k].n}</b>${E.IT[k].d}</span></div>`).join('')}</div>` : '<p class="note">Sem itens.</p>'}`; },
       roundName: S => S.cfg.mode === 'corrida' || S.cfg.mode === 'vidas' ? `Rodada ${S.round}` : `Rodada ${S.round} de ${S.R}`, info: S => [].concat(E.hasStar(S) ? [['star', `Estrela: ${S.cfg.cost}`]] : S.cfg.mode === 'corrida' ? [['flag-checkered', pl(S.cfg.vol, 'volta', 'voltas')]] : [], S.fin ? [['fire', 'Casas em dobro']] : [], S.hz && S.hz.t > S.round ? [['warning', MP.hz.n + ' vem aí']] : []),
       async play(e) {
         const [, k, p, a, b, c, d, f] = e, P = V.pl[p], X = A.X, W = A.wait;
+        if (k === 'blocos') {
+          const destaque = p.find(([q]) => A.isMine(q)) || p[0];
+          const [q, acao, alvo, casa] = destaque;
+          if (casa == null) look(q); else lookAt(at(casa), 9);
+          const msg = { erguer: 'ergueu uma torre', subir: 'subiu um andar', mover: 'moveu a torre', saltar: 'ganhou +2 no dado', escapou: 'guardou o bloco', vento: 'perdeu um andar na hélice' };
+          A.status(A.nm(q) + ' ' + (acao === 'quebrar' ? 'desmontou um andar de ' + A.nm(alvo) : msg[acao]), q);
+          for (const [p, k, x, n, h] of e[2]) {
+            if (k !== 'vento' && k !== 'escapou') V.pl[p].bl--;
+            if (k === 'saltar' || k === 'escapou') {
+              V.pl[p].salto = k === 'saltar';
+              if (p === q) F(p, k === 'saltar' ? '+2 no dado' : 'Bloco salvo', 'up');
+              continue;
+            }
+            V.torres[x] = h ? [n, h] : null;
+            if (k === 'quebrar') V.pl[p].co += 2;
+            st.puff({ v: at(n) });
+            // Várias pessoas podem erguer torres vizinhas na mesma jogada.
+            if (p === q) {
+              const texto = k === 'vento' ? '−1 andar' : k === 'quebrar' ? '+2 moedas' : 'Pedágio ' + 2 * h;
+              st.float({ v: at(n).add(V3(0, 1.4, 0)) }, texto, k === 'vento' ? 'dn' : 'up');
+            }
+          }
+          X.play(acao === 'saltar' ? 'fly' : 'hit');
+          props(); st.shadow();
+          return W(980);
+        }
+        if (k === 'pedagio') {
+          const [q, x, v, n] = p.find(([q, x]) => A.isMine(q) || A.isMine(x)) || p[0];
+          lookAt(at(n), 11);
+          A.status(`${A.nm(q)} pagou ${pl(v, 'moeda', 'moedas')} a ${A.nm(x)}`, q);
+          for (const [pagador, dono, valor, casa] of p) {
+            V.pl[pagador].co -= valor; V.pl[dono].co += valor;
+            st.coinFly({ v: N3(pagador) }, { v: at(casa).add(V3(0, 1, 0)) }, valor * 2);
+          }
+          st.float({ v: at(n).add(V3(0, 1.4, 0)) }, pl(v, 'moeda', 'moedas'), A.isMine(q) ? 'dn' : 'up');
+          X.play('pay');
+          await W(840);
+          if (!V.jt) look(q);
+          return;
+        }
         if (k === 'rodada') { V.round = p; A.status('Rodada ' + p, -1); if (!pod) wide(); X.play('turn'); return W(850); } if (k === 'final') { V.fin = 1; X.play('ev'); return A.ban('fire', 'Reta final!', 'Nas três últimas rodadas, as casas de moeda valem o dobro.', 1500); }
         if (k === 'vez') { V.turn = p; V.ph = { k: 'vez' }; st.bob = [tk[p]]; look(p); A.status(`Vez de ${A.nm(p)}`, p); if (A.isMine(p)) X.play('turn'); return W(480); }
         if (k === 'andam') { if (p.length === 1) { const [q, dd, path] = p[0]; look(q); if (dd) await dice(q, dd); await step(q, path, 1); return W(80); } const me = p.find(m => A.isMine(m[0])); if (me && me[2].length > 2) look(me[0], 13); else wide(); X.play('die'); p.forEach(([q, dd]) => F(q, String(dd.reduce((x, y) => x + y, 0)), '')); await W(560); await Promise.all(p.map(m => step(m[0], m[2], me ? m === me : m === p[0]))); stack(); return W(160); }
@@ -105,18 +216,105 @@
       ask(S, h, p) {
         const q = S.pl[p], me = A.mine().length > 1 ? A.nm(p) + ', sua vez' : null, I = E.IT, sd = !E.hasStar(S) ? 0 : S.star.includes(q.pos) ? 1 + Math.min(...PM.next(MP, q.pos, S.ob).map(n => E.starD(S, n))) : E.starD(S, q.pos), tip = E.hasStar(S) ? `${sd > 900 ? 'A estrela' : `Estrela a ${pl(sd, 'casa', 'casas')}`}. ${q.co < S.cfg.cost ? `Faltam ${pl(S.cfg.cost - q.co, 'moeda', 'moedas')}.` : 'Você já pode comprar!'}` : S.cfg.mode === 'pancada' ? 'Cada nocaute vale uma estrela.' : S.cfg.mode === 'corrida' ? `${PM.dist(MP, 0, S.ob)[q.pos] || 32} casas até a largada.${q.bn ? ` Impulso de +${q.bn}.` : ''}` : ''; st.onRay = r => tile(r, S); if (!pod && h.k !== 'voto') look(p);
         if (h.k === 'voto') { A.panel(A.head(p, me || 'Qual minijogo?', 'O mais votado ganha.') + `<div class="vt">${h.o.map((g, i) => `<button data-c="${i}">${A.ic(MM.DEF[g].ic)}<b>${MM.DEF[g].n}</b></button>`).join('')}</div>`); return A.$$('.vt button').forEach(b => { b.onclick = () => { A.X.play('tap'); A.act({ t: 'voto', c: +b.dataset.c, p }); A.done('Esperando os outros votos'); }; }); }
-        if (h.k === 'rota') { const o = h.o; A.panel(A.head(p, `Faltam ${pl(h.r, 'casa', 'casas')}. Por onde?`, tip) + `<div class="row two">${o.map((n, i) => `<button class="btn" data-n="${n}" style="--c:${i ? '#ffc928' : '#1f7ae0'}">${A.ic(i > 1 || (i && n < MP.N) ? 'bridge' : i ? 'signpost' : 'path')}<b>${i ? 'Atalho' : 'Principal'}</b><small>${E.hasStar(S) ? 'estrela a ' + (E.starD(S, n) + 1) : pl(PM.dist(MP, 0, S.ob)[n] + 1, 'casa', 'casas') + ' até a largada'}</small></button>`).join('')}</div>`); look(p, 13); st.spots(o.map(n => ({ ...pos(n), w: 1.5, h: 1.3 }))); const go = n => { st.spots([]); A.X.play('tap'); A.act({ t: 'rota', n, p }); A.done('Andando'); }; st.onRay = r => { for (const n of o) { const x = st.hit(r, MP.X[n][2]); if (x && hyp(x.x - MP.X[n][0], x.z - MP.X[n][1]) < 1.1) return go(n); } }; return A.$$('.two button').forEach(b => { b.onclick = () => go(+b.dataset.n); }); }
+        if (h.k === 'rota') {
+          const o = h.o;
+          const opcoes = o.map((n, i) => {
+            const trecho = E.trecho(S, p, n, h.r), ponte = i && MP.sl.some(([a, b]) => q.pos === a && n === b);
+            const dest = E.hasStar(S) ? 'Estrela em ' + (E.starD(S, n) + 1) : 'Largada em ' + (PM.dist(MP, 0, S.ob)[n] + 1);
+            const aviso = trecho.taxa ? 'Pedágio de ' + trecho.taxa : trecho.aviso ? MP.hz.n : '';
+            const fim = trecho.n == null ? 'Nova escolha' : { m: 'Ganha moedas', p: 'Perde moedas', x: 'Espinhos', i: 'Presente', d: 'Duelo', e: MP.ln[0], c: 'Cura', l: 'Loja', g: 'Largada', s: 'Surpresa', o: 'Obra' }[E.at(S, trecho.n)] || E.OB[E.at(S, trecho.n)]?.n;
+            return `<button class="btn" data-n="${n}" style="--c:${i ? '#ffc928' : '#1f7ae0'}">
+              ${A.ic(ponte ? 'bridge' : i ? 'signpost' : 'path')}<b>${ponte ? 'Ponte' : i ? 'Atalho' : 'Principal'}</b>
+              <small>${dest}</small><small>${fim}</small>${aviso ? '<small class="ptRisco">' + aviso + '</small>' : ''}</button>`;
+          });
+          A.panel(A.head(p, `Faltam ${pl(h.r, 'casa', 'casas')}. Por onde?`, tip) + '<div class="row two ptRotas">' + opcoes.join('') + '</div>');
+          look(p, 13); st.spots(o.map(n => ({ ...pos(n), w: 1.5, h: 1.3 })));
+          const go = n => { st.spots([]); A.X.play('tap'); A.act({ t: 'rota', n, p }); A.done('Andando'); };
+          st.onRay = r => { for (const n of o) { const x = st.hit(r, MP.X[n][2]); if (x && hyp(x.x - MP.X[n][0], x.z - MP.X[n][1]) < 1.1) return go(n); } };
+          return A.$$('.two button').forEach(b => { b.onclick = () => go(+b.dataset.n); });
+        }
         if (h.k === 'esc') {
           const [k, L, ow] = h.o[p], send = c => { A.X.play('tap'); st.spots([]); A.act({ t: 'esc', c, p }); A.done(S.jt ? 'Esperando os outros' : 'Só um instante…'); };
           if (k === 'loja') { A.panel(A.head(p, ow >= 0 && ow !== p ? `Barraca de ${A.nm(ow)}` : 'Loja', `Você tem ${pl(q.co, 'moeda', 'moedas')} e ${pl(q.it.length, 'item', 'itens')} de 3.`) + `<div class="itl sh">${L.map((x, i) => `<button data-c="${i}" ${I[x].c > q.co ? 'disabled' : ''}>${A.ic(I[x].ic)}<span><b>${I[x].n}</b>${I[x].d}</span><em>${I[x].c}</em></button>`).join('')}</div><button class="btn" data-c="-1">Só olhando</button>`); }
           if (k === 'obra') A.panel(A.head(p, 'O que construir aqui?', 'Fica no mapa até o fim da partida.') + `<div class="itl sh">${L.map(([x], i) => `<button data-c="${i}">${A.ic(E.OB[x].ic)}<span><b>${E.OB[x].n}</b>${E.OB[x].d}</span></button>`).join('')}</div>`); if (k === 'duelo') A.panel(A.head(p, 'Quem você desafia?', `Vale até 10 moedas, num minijogo só de vocês dois.`) + `<div class="tg">${L.map((x, i) => `<button data-c="${i}">${A.av(x)}<b>${A.esc(A.nm(x))}</b><small>${pl(S.pl[x].co, 'moeda', 'moedas')}</small></button>`).join('')}</div>`);
           return A.$$('#pan [data-c]').forEach(b => { b.onclick = () => send(+b.dataset.c); });
         }
-        // vez: usar item e rolar
-        const jt = h.k === 'jt', ch = { it: -1, q: -1, n: 0, r: S.cfg.mode === 'pancada' ? 1 : 0 }, used = !jt && h.u; const fork = jt && (() => { let i = q.pos; for (let s = 0; s < S.cfg.dado; s++) { const o = PM.next(MP, i, S.ob); if (o.length > 1) return true; i = o[0]; } })();
-        const main = () => { st.spots([]); look(p); A.panel(A.head(p, me || (used ? 'Agora é o dado' : 'Sua vez'), tip) + (q.it.length ? `<div class="its">${q.it.map((x, i) => `<button data-i="${i}" aria-pressed="${ch.it === i}" ${used || (I[x].tg && !E.targets(S, p, x).length) || (!I[x].tg && !E.usable(S, p, x, -1)) ? 'class="no"' : ''}>${A.ic(I[x].ic)}<span>${I[x].n}</span></button>`).join('')}</div>` : '') + (fork ? `<div class="seg rt">${(S.cfg.mode === 'pancada' ? [] : [['Rumo à ' + (E.hasStar(S) ? 'estrela' : 'largada'), 0]]).concat([['Principal', 1], ['Atalho', 2]]).map(([t, i]) => `<button data-r="${i}" aria-pressed="${ch.r === i}">${t}</button>`).join('')}</div>` : '') + A.roll()); if (ch.it >= 0) { const s = A.$('#roll span'); s.innerHTML = `${A.ic(I[q.it[ch.it]].ic)}Usar e rolar`; }
-          A.$$('.its button').forEach(b => { b.onclick = () => { A.X.play('tap'); const i = +b.dataset.i; if (ch.it === i) { ch.it = -1; return main(); } sub(i); }; }); A.$$('.rt button').forEach(b => { b.onclick = () => { ch.r = +b.dataset.r; A.X.play('tap'); A.$$('.rt button').forEach(x => x.setAttribute('aria-pressed', x === b)); }; }); const r = A.$('#roll'); r.onclick = () => { A.X.play('tap'); if (jt) { A.act({ t: 'jt', p, ...ch }); A.done('Esperando os outros'); } else { A.act({ t: 'go', p }); A.done('Rolando'); } }; A.fit(); };
-        const sub = i => { const x = q.it[i], T1 = E.targets(S, p, x), ok = !used && (I[x].tg ? T1.length : E.usable(S, p, x, -1)), use = (t, n) => { if (jt) { ch.it = i; ch.q = t; ch.n = n; return main(); } A.X.play('tap'); st.spots([]); A.act({ t: 'it', i, q: t, n, p }); A.done('Usando ' + I[x].n); };
+        // A seleção do bloco só é confirmada ao rolar. Até lá, pode trocar ou cancelar.
+        const jt = h.k === 'jt', ch = { it: -1, q: -1, n: 0, r: S.cfg.mode === 'pancada' ? 1 : 0, b: '' }, used = !jt && h.u;
+        const obras = E.blocos(S, p);
+        const abrirBlocos = () => {
+          st.spots(obras.filter(o => o.n != null).map(o => ({ ...pos(o.n), w: 1.4, h: 1.3 })));
+          const opcoes = obras.map(o => {
+            const [ic, nome] = ACAO[o.k], alvo = S.torres[o.x];
+            const local = o.d ? 'A ' + pl(o.d, 'casa', 'casas') : 'Aqui';
+            const texto = o.k === 'quebrar' ? `Torre de ${A.esc(A.nm(o.x))} · +2 moedas` :
+              o.k === 'subir' ? `Pedágio sobe para ${2 * (alvo[1] + 1)} moedas` :
+              o.k === 'saltar' ? 'Ande mais duas casas' :
+              `${local} · cobre ${alvo ? E.tarifa(S, p) : 2} moedas`;
+            const risco = MP.id === 'blocos' && o.k !== 'quebrar' && S.hz?.z.includes(o.n);
+            return `<button data-b="${o.k}"><b>${A.ic(ic)}${nome}</b><small>${texto}${risco ? ' · ⚠ Hélice' : ''}</small></button>`;
+          });
+          A.panel(A.head(p, pl(q.bl, 'bloco', 'blocos'), 'Use um bloco ou um item por vez. Cada rival paga só a primeira torre do caminho.') +
+            '<div class="ptAcoes">' + opcoes.join('') + '</div><button id="ptVoltar" class="btn s">Voltar</button>');
+          A.$('#ptVoltar').onclick = main;
+          A.$$('.ptAcoes button').forEach(b => {
+            b.onclick = () => {
+              A.X.play('tap'); ch.b = b.dataset.b; ch.it = -1;
+              main();
+            };
+          });
+        };
+        const main = () => {
+          const obra = obras.find(o => o.k === ch.b);
+          st.spots(obra?.n != null ? [{ ...pos(obra.n), w: 1.5, h: 1.4 }] : []);
+          if (obra?.n != null) lookAt(at(obra.n), 9); else look(p);
+          const curto = q.it.length >= 3 && S.torres && !used;
+          const inv = q.it.map((x, i) => {
+            const no = used || (I[x].tg ? !E.targets(S, p, x).length : !E.usable(S, p, x, -1));
+            return `<button data-i="${i}" aria-label="${I[x].n}" aria-pressed="${ch.it === i}" ${no ? 'class="no"' : ''}>${A.ic(I[x].ic)}<span>${curto ? I[x].n.split(/[ -]/)[0] : I[x].n}</span></button>`;
+          });
+          if (S.torres && !used) inv.unshift(`<button data-blocos aria-pressed="${!!obra}" ${q.bl ? '' : 'disabled'}>
+            ${A.ic(obra ? ACAO[obra.k][0] : 'stack')}<span>${obra ? 'Cancelar' : pl(q.bl, 'bloco', 'blocos')}</span></button>`);
+          const rotas = S.cfg.mode === 'pancada' ? [] : [[E.hasStar(S) ? 'Estrela' : 'Largada', 0]];
+          rotas.push(['Principal', 1], ['Atalho', 2]);
+          let fork = false, n = q.pos;
+          const passos = (ch.it >= 0 && q.it[ch.it] === 'turbo' ? 2 : 1) * S.cfg.dado + (q.bn || 0) + (ch.b === 'saltar' ? 2 : 0);
+          for (let i = 0; jt && i < passos; i++) {
+            const o = PM.next(MP, n, S.ob);
+            if (o.length > 1) { fork = true; break; }
+            n = o[0];
+          }
+          A.panel(A.head(p, me || (used ? 'Agora é o dado' : 'Sua vez'), tip) +
+            (inv.length ? '<div class="its ptPecas">' + inv.join('') + '</div>' : '') +
+            (fork ? `<div class="seg rt">${rotas.map(([t, i]) => `<button data-r="${i}" aria-pressed="${ch.r === i}">${t}</button>`).join('')}</div>` : '') + A.roll());
+          const roll = A.$('#roll');
+          if (ch.it >= 0) roll.querySelector('span').innerHTML = A.ic(I[q.it[ch.it]].ic) + 'Usar e rolar';
+          if (obra) roll.querySelector('span').innerHTML = A.ic('dice-five') + ({ subir: 'Reforçar', erguer: 'Erguer', mover: 'Mover', quebrar: 'Quebrar', saltar: '+2' })[obra.k] + ' e rolar';
+          const bb = A.$('#pan [data-blocos]');
+          if (bb) bb.onclick = () => {
+            A.X.play('tap');
+            if (!obra) return abrirBlocos();
+            ch.b = ''; main();
+          };
+          A.$$('.its [data-i]').forEach(b => {
+            b.onclick = () => {
+              A.X.play('tap');
+              const i = +b.dataset.i;
+              if (ch.it === i) { ch.it = -1; return main(); }
+              sub(i);
+            };
+          });
+          A.$$('.rt button').forEach(b => {
+            b.onclick = () => { ch.r = +b.dataset.r; A.X.play('tap'); A.$$('.rt button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+          });
+          roll.onclick = () => {
+            A.X.play('tap'); st.spots([]);
+            if (jt) { A.act({ t: 'jt', p, ...ch }); A.done('Esperando os outros'); }
+            else { A.act({ t: 'go', p, b: ch.b }); A.done('Rolando'); }
+          };
+          A.fit();
+        };
+        const sub = i => { const x = q.it[i], T1 = E.targets(S, p, x), ok = !used && (I[x].tg ? T1.length : E.usable(S, p, x, -1)), use = (t, n) => { if (jt) { ch.b = ''; ch.it = i; ch.q = t; ch.n = n; return main(); } A.X.play('tap'); st.spots([]); A.act({ t: 'it', i, q: t, n, p }); A.done('Usando ' + I[x].n); };
           A.panel(`<div class="st"><span class="av" style="background:var(--ink)">${A.ic(I[x].ic)}</span><div style="flex:1"><h3>${I[x].n}</h3><p>${I[x].d}</p></div></div>` + (!ok ? `<p class="note">${used ? 'Só dá para usar um item por vez.' : I[x].tg === 'perto' ? 'Ninguém por perto agora.' : x === 'urubu' ? 'Precisa de 15 moedas e de alguém com estrela.' : x === 'pastel' ? 'Sua vida já está cheia.' : 'Não dá para usar agora.'}</p>` : I[x].tg ? `<div class="tg">${T1.map(t => `<button data-t="${t}">${A.av(t)}<b>${A.esc(A.nm(t))}</b><small>${E.hasStar(S) ? S.pl[t].st + A.ic('star') + ' ' : ''}${S.pl[t].hp}${A.ic('heart')}</small></button>`).join('')}</div>` : I[x].num ? `<div class="nn">${Array.from({ length: S.cfg.dado }, (_, n) => `<button data-n="${n + 1}">${n + 1}</button>`).join('')}</div>` : `<button class="btn p" id="us">${jt ? 'Escolher' : 'Usar agora'}</button>`) + '<button class="btn s" id="vl">Voltar</button>'); A.fit();
           if (ok && I[x].tg) { wide(); st.spots(T1.map(t => ({ x: tk[t].position.x, y: tk[t].position.y, z: tk[t].position.z, w: 1.6, h: 2.2 }))); } A.$('#vl').onclick = () => { A.X.play('tap'); main(); }; if (A.$('#us')) A.$('#us').onclick = () => use(-1, 0); A.$$('.tg button').forEach(b => { b.onclick = () => use(+b.dataset.t, 0); }); A.$$('.nn button').forEach(b => { b.onclick = () => use(-1, +b.dataset.n); }); };
         main();
@@ -124,7 +322,12 @@
       idle: (S, h) => h.k === 'rota' ? 'escolhe o caminho' : h.k === 'esc' ? 'está decidindo' : 'vai jogar',
     };
     // o que a casa tocada faz
-    function tile(r, S) { let b = -1, bd = 0.95; MP.X.forEach((q, i) => { const x = st.hit(r, q[2]); if (!x) return; const d = hyp(x.x - q[0], x.z - q[1]); if (d < bd) { bd = d; b = i; } }); if (b >= 0) A.toast(E.at(S, b) === 'e' ? `${MP.ln[0]}: ${MP.ln[1]}` : TD[E.at(S, b)]); }
+    function tile(r, S) { let b = -1, bd = 0.95; MP.X.forEach((q, i) => { const x = st.hit(r, q[2]); if (!x) return; const d = hyp(x.x - q[0], x.z - q[1]); if (d < bd) { bd = d; b = i; } }); if (b >= 0) {
+        const x = E.terreno(S, b);
+        const nome = E.at(S, b) === 'e' ? `${MP.ln[0]} · ${MP.ln[1]}` : TD[E.at(S, b)];
+        A.toast(nome + (x < 0 ? '' : ` Torre de ${A.nm(x)} · pedágio de ${E.tarifa(S, x)} moedas.`));
+      }
+    }
     async function hazard(z) {
       const o = new T.Object3D(); if (z === 'lava') { const L = Array.from({ length: 10 }, (_, i) => [mesh('mina', 0.01), i]); L.forEach(([m]) => { m.geometry = geo.rk = geo.rk || new Kit().ico(0.5, '#5b2f2a', 0, 0, 0).ico(0.36, '#ff8a3c', 0.12, 0.12, 0.1).geo(); m.scale.setScalar(1.1); }); const t = L.map((_, i) => at((i * 7 + 3) % MP.X.length)), s = V3(-0.5, 4, 0.2); await st.anim(1100, u => L.forEach(([m, i]) => { m.position.lerpVectors(s, t[i], u); m.position.y += Math.sin(u * Math.PI) * 6; m.rotation.x = u * 9 + i; })); L.forEach(([m]) => { st.puff({ v: m.position }); kill(m); }); return A.wait(500); }
       if (z === 'onda') { const m = new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 26, 14, 1, false).rotateZ(Math.PI / 2), new T.MeshLambertMaterial({ color: '#4cc3ea', transparent: true, opacity: 0.8 })); st.world.add(m); await st.anim(1500, u => { m.position.set(0, -0.6 + Math.sin(u * Math.PI) * 1, 15 - Math.sin(u * Math.PI) * 9.5); m.rotation.x = -u * 6; }); st.world.remove(m); return; }
@@ -132,5 +335,7 @@
       if (z === 'fantasma') { const m = new T.Mesh(new Kit().sph(0.8, '#ffffff', 0, 0.6, 0, 1, 1.1, 1, 16).cyl(0.8, 0.95, 0.9, '#ffffff', 0, -0.4, 0, 16).sph(0.13, '#2b1a2e', 0.26, 0.75, 0.7, 1, 1.4, 0.6).sph(0.13, '#2b1a2e', -0.26, 0.75, 0.7, 1, 1.4, 0.6).sph(0.14, '#2b1a2e', 0, 0.42, 0.74, 1, 1.3, 0.6).geo(), new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.85 })); st.world.add(m); await st.anim(1600, u => { m.position.set(Math.sin(u * 7) * 6, 4 + Math.sin(u * 12) * 0.6, 2 + Math.cos(u * 7) * 5); m.rotation.y = u * 7 + 1; m.scale.setScalar(1.8 * Math.sin(u * Math.PI)); }); st.world.remove(m); }
     }
   };
-  HOWTO.party = [['dice-five', 'Ande pelo tabuleiro', 'Use um item, role o dado e escolha o caminho nas bifurcações. Azul dá moedas, vermelha tira, presente dá item.'], ['star', 'Compre estrelas', 'Passou pela estrela com moedas, é sua. Ela muda de lugar. Quem tiver mais no fim vence.'], ['hand-fist', 'Itens e nocaute', 'Luva, rojão, bigorna, torta-bomba e outros. Zerou a vida: perde moedas e volta para uma casa de cura.'], ['game-controller', 'Minijogos em tempo real', 'São 41, contando as provas da fábrica. No celular, alavanca na esquerda e botões na direita. No teclado, WASD ou setas, Espaço e E. Controle também funciona.']];
+  HOWTO.party = [['dice-five', 'Ande pelo tabuleiro', 'Use um item, role o dado e escolha o caminho nas bifurcações. Azul dá moedas, vermelha tira, presente dá item.'], ['stack', 'Torres de blocos', 'Na Vila, use um bloco no lugar do item. Erga, mova ou aumente sua torre até três andares. Rivais pagam duas moedas por andar na primeira torre do caminho.'],
+    ['hammer', 'Desmonte a concorrência', 'Quebre um andar rival até seis casas à frente para ganhar duas moedas. Ou use o bloco para andar mais duas casas. Você ganha outro a cada duas rodadas, até três.'],
+    ['star', 'Compre estrelas', 'Passou pela estrela com moedas, é sua. Ela muda de lugar. Quem tiver mais no fim vence.'], ['hand-fist', 'Itens e nocaute', 'Luva, rojão, bigorna, torta-bomba e outros. Zerou a vida: perde moedas e volta para uma casa de cura.'], ['game-controller', 'Minijogos em tempo real', `São ${MM.ORD.length} provas. No celular, alavanca na esquerda e botões na direita. No teclado, WASD ou setas, Espaço e E. Controle também funciona.`]];
 })(self);

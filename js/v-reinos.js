@@ -131,16 +131,27 @@
 .rb-rotas{grid-template-columns:repeat(3,minmax(0,1fr))}
 .rb-rotas button{display:flex;align-items:center;justify-content:center;gap:4px;font:17px var(--d);background:var(--f);color:white;min-height:44px;border-radius:12px}
 .rb-rotas button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--sun),0 0 0 2px var(--ink)}
-.rb-rotas strong{color:var(--sun);font-weight:400}
+.rb-rotas strong:empty{display:none}
+.rb-rotas strong{display:inline-grid;place-items:center;background:var(--sun);color:var(--ink);border-radius:9px;font:14px/1 var(--d);height:21px;min-width:21px}
 .rb-escolha{display:flex;align-items:center;gap:8px}
-.rb-escolha .st{flex:1;min-width:0}.rb-escolha h3{font-size:18px}.rb-escolha .st p{font-size:14px}
+.rb-escolha .st{flex:1;min-width:0}.rb-escolha h3{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:18px}.rb-escolha .st p{font-size:14px}
+.rb-forca{display:inline-flex;align-items:center;gap:2px;padding:2px 6px;font-size:16px;color:#7e450e;background:#fff0c5;border-radius:8px}
+.rb-forca svg.i{width:15px;height:15px}.rb-forca svg.i:last-of-type{margin-left:4px;color:#d72650}
 .rb-escolha .btn{padding:6px 14px;min-height:46px}
-@media(max-width:390px),(max-height:520px){
+@media(max-width:420px),(max-height:520px){
 .rb-escolha .st .av{display:none}.rb-escolha h3{font-size:17px}.rb-escolha .st p{font-size:13px}.rb-escolha .btn{padding:6px 10px;font-size:17px}
 .rb-rotas button{font-size:15px;gap:2px}.rb-rotas svg.i{width:16px;height:16px}
 .rb-mao,.rb-rotas{gap:5px}.rb-mao button{padding:2px;border-radius:9px}
 }
 @media(max-width:350px),(max-height:520px) and (max-width:720px){.rb-rotas svg.i{display:none}}
+@media(max-width:999px) and (orientation:landscape) and (min-height:285px) and (max-height:520px){
+html[data-g=reinos] #pan:not(.mini){align-content:safe center}
+.rb-escolha{display:grid;gap:8px}.rb-escolha .st{min-height:57px}
+}
+@media(max-width:350px){
+html[data-g=reinos] #info{gap:4px}html[data-g=reinos] #info span{font-size:13px;padding:4px 7px;gap:4px}
+.rb-forca{font-size:15px;padding:2px 4px}
+}
 `;
   document.head.appendChild(css);
 
@@ -269,10 +280,16 @@
           return `<button data-rbc="${i}" aria-pressed="false" aria-label="${a.n}, ${TERRA[a.terra]}, ataque ${a.at}, vida ${a.hp}. ${PODER[a.poder]}"><canvas width="315" height="372"></canvas></button>`;
         }).join('')}</div><div class="rb-rotas">${S.terras.map((t, r) => `<button data-rbr="${r}" style="--f:${FUNDO[t]}">${A.ic(IC[t])}${TERRA[t]}<strong></strong></button>`).join('')}</div><div class="rb-escolha">${A.head(p, 'Escolha uma carta', 'No terreno da mesma cor, ganha 1 de ataque.')}<button id="rb-jogar" class="btn p" disabled>Jogar</button></div>`);
         const botoes = A.$$('.rb-mao button'), rotas = A.$$('.rb-rotas button'), ok = A.$('#rb-jogar');
+        A.$('.rb-escolha .st').setAttribute('aria-live', 'polite');
         const muda = () => {
           const a = CARTAS[mao[sel]], antigo = S.pl[p].rotas[escolhido];
           A.$('.rb-escolha h3').textContent = !a ? 'Escolha uma carta' : escolhido < 0 ? 'Escolha uma rota' : antigo ? 'Substitui ' + CARTAS[antigo.id].n : 'Invocar ' + a.n;
-          if (a) A.$('.rb-escolha p').textContent = PODER[a.poder];
+          if (a) {
+            // Números maiores no painel também mostram o bônus da rota antes de confirmar.
+            const at = ataque({ id: mao[sel] }, S.terras[escolhido]);
+            A.$('.rb-escolha h3').insertAdjacentHTML('beforeend', `<span class="rb-forca" aria-label="Ataque ${at}, vida ${a.hp}">${A.ic('sword')}${at}${A.ic('heart')}${a.hp}</span>`);
+            A.$('.rb-escolha p').textContent = PODER[a.poder];
+          }
           botoes.forEach((b, i) => b.setAttribute('aria-pressed', sel === i));
           rotas.forEach((b, r) => {
             b.setAttribute('aria-pressed', escolhido === r);

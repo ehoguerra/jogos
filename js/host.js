@@ -2,7 +2,8 @@
    Roda no navegador de quem criou a sala ou no servidor Node, sem mudança. */
 (function (root) {
   'use strict';
-  const N_ = typeof module !== 'undefined' && module.exports; if (N_) ['./engine.js', './g-race.js', './g-war.js', './g-table.js', './g-party.js', './g-velha.js', './g-bar.js', './g-words.js', './g-pool.js', './f-core.js', './n-core.js', './p-board.js', './g-cobaia.js', './g-cano.js', './g-truco.js', './g-fala.js', './g-naval.js', './g-disse.js', './g-xadrez.js', './g-bozo.js', './g-pontos.js', './g-quiz.js', './g-boca.js', './g-vinteum.js', './g-giro.js', './g-poquer.js', './g-pife.js', './g-bingo.js', './g-neon.js', './g-mira.js', './g-pane.js', './g-reinos.js'].forEach(f => require(f));
+  const N_ = typeof module !== 'undefined' && module.exports; if (N_) ['./engine.js', './g-race.js', './g-war.js', './g-table.js', './g-party.js', './g-velha.js', './g-bar.js', './g-words.js', './g-pool.js', './f-core.js', './n-core.js', './b-core.js', './p-board.js', './g-cobaia.js', './g-cano.js', './g-truco.js', './g-fala.js', './g-naval.js', './g-disse.js', './g-xadrez.js', './g-bozo.js', './g-pontos.js', './g-quiz.js', './g-boca.js', './g-vinteum.js', './g-giro.js', './g-poquer.js', './g-pife.js', './g-bingo.js', './g-neon.js', './g-mira.js', './g-pane.js', './g-reinos.js', './g-coop.js'].forEach(f => require(f));
+  const Copa = N_ ? require('./copa.js') : root.RMCopa;
   const REG = (N_ ? require('./core.js') : root.RMCore).REG, cleanText = REG.magnata.cleanText, eng = g => (Object.prototype.hasOwnProperty.call(REG, g) && REG[g]) || REG.magnata;
   // mão escondida (dominó): viaja embaralhada na sala do Claude, porque qualquer um pode virar anfitrião; no servidor próprio cada um só recebe a sua
   const mask = (s, k) => { let h = parseInt(hash('rm' + k), 36) >>> 0, o = ''; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9 | 0; o += String.fromCharCode(s.charCodeAt(i) ^ (h >>> 24 & 31)); } return o; };
@@ -28,7 +29,7 @@
     get E() { return eng(this.R.g); }
     // seats: lugares de quem vai receber (servidor próprio); sem ele, vai tudo mascarado
     G(seats) { if (!this.S) return null; const E = this.E, o = E.pack(this.S); o.tl = this.tm; if (this.dead && !this.local) o._r = Math.max(0, Math.round((this.dead - 900 - this.now()) / 100) / 10); if (E.hide) { if (seats) o.y = Object.fromEntries(seats.map(p => [p, E.peek(this.S, p)])); else o.x = mask(JSON.stringify(E.hide(this.S)), this.R.code); } if (this.R.cfg.clock) o.ck = Math.max(0, Math.round(this.ck)); if (this.em) o.em = this.em; return o; }
-    chR() { this.lead(); this.R.v++; this.R.seats.concat(this.R.aud).forEach(s => { s.u = !s.b && this.conta(s.id) ? 1 : 0; }); this.onChange('R'); }
+    chR() { Copa.preparar(this.R); this.lead(); this.R.v++; this.R.seats.concat(this.R.aud).forEach(s => { s.u = !s.b && this.conta(s.id) ? 1 : 0; }); this.onChange('R'); }
     // líder dos minijogos em tempo real: simula bots e o que é de todos
     lead() { const R = this.R, L = R.seats.concat(R.aud), ok = s => s && !s.b && s.on; R.ld = this.me || (ok(L.find(s => s.id === R.ld)) ? R.ld : (L.find(s => ok(s) && !s.afk) || L.find(ok) || {}).id || ''); }
     seatOf(id) { return this.R.seats.findIndex(s => s.id === id && !s.b); }
@@ -63,22 +64,55 @@
       if (k === 'prof' && i >= 0 && R.st === 'lobby') { const s = R.seats[Number.isInteger(m.i) && R.seats[m.i] && R.seats[m.i].id === id ? m.i : i]; Object.assign(s, this.profile(m.p || {}, s)); return this.chR(); }
       if (!own) return;
       if (k === 'cfg' && R.st === 'lobby') { R.cfg = E.sanitize({ ...R.cfg, ...(m.c || {}) }); return this.chR(); }
-      if (k === 'game' && R.st === 'lobby' && REG[m.g] && Object.prototype.hasOwnProperty.call(REG, m.g)) { this.game(m.g, m.c); return this.chR(); }
-      if (k === 'cup' && R.st === 'lobby') { if (!m.n) { R.cup = null; return this.chR(); } this.cup(m.n | 0, m.l); return this.chR(); }
+      if (k === 'game' && R.st === 'lobby' && !R.cup && REG[m.g] && Object.prototype.hasOwnProperty.call(REG, m.g)) { this.game(m.g, m.c); return this.chR(); }
+      if (k === 'cup' && R.st === 'lobby') {
+        if (m.custom) {
+          if (!Copa.criar(R,m)) return;
+          this.cupGame();
+        } else if (m.n) this.cup(m.n | 0, m.l);
+        else {
+          R.cup = null;
+          for (const s of R.seats) { delete s.eq; delete s.parciais; delete s.pt; }
+        }
+        return this.chR();
+      }
       if (k === 'next' && R.st === 'over' && R.cup) return this.nextCup();
       if (k === 'pub') { R.pub = m.v ? 1 : 0; return this.chR(); }
       if (k === 'bot' && R.st === 'lobby' && R.seats.length < MAX) { this.addBot(); return this.chR(); }
       if (k === 'human' && this.local && R.st === 'lobby' && R.seats.length < MAX) { R.seats.push({ id, b: 0, on: 1, ...this.profile({ n: 'Jogador ' + (R.seats.length + 1), c: R.seats.length, ...RoomHost.randomLook() }) }); return this.chR(); }
       if (k === 'kick' && R.st === 'lobby' && R.seats[m.i] && (m.i > 0 || R.seats[m.i].id !== id)) { R.seats.splice(m.i, 1); return this.chR(); }
-      if (k === 'start' && R.st === 'lobby' && R.seats.length >= E.min) return this.start();
+      if (k === 'start' && R.st === 'lobby' && R.seats.length >= E.min && !Copa.pendencia(R)) return this.start();
       if (k === 'again' && R.st === 'over') { R.cup = null; this.back(); if (m.go && R.seats.length >= E.min) this.start(); }
     }
-    back() { const R = this.R; R.st = 'lobby'; this.S = null; R.seats = R.seats.concat(R.aud).filter(s => s.b || s.on); R.aud = []; while (R.seats.length > MAX) { const b = R.seats.findIndex(s => s.b); R.seats.splice(b < 0 ? R.seats.length - 1 : b, 1); } R.seats.forEach(s => { s.afk = 0; s.miss = 0; }); this.chR(); this.onChange('G'); }
+    back() {
+      const R = this.R;
+      R.st = 'lobby';
+      this.S = null;
+      // Entre etapas o lugar fica reservado em caso de reconexão.
+      if (!R.cup?.custom) {
+        R.seats = R.seats.concat(R.aud).filter(s => s.b || s.on);
+        R.aud = [];
+        while (R.seats.length > MAX) {
+          const b = R.seats.findIndex(s => s.b);
+          R.seats.splice(b < 0 ? R.seats.length - 1 : b, 1);
+        }
+      }
+      R.seats.forEach(s => { s.afk = 0; s.miss = 0; });
+      this.chR();
+      this.onChange('G');
+    }
     game(g, c) { const R = this.R; this.cfgs[R.g] = R.cfg; const mp = R.cfg.map; R.g = g; R.cfg = eng(g).sanitize({ ...(c || this.cfgs[g] || {}), map: mp }); }
     // noite de jogos: vários jogos seguidos, com pontos pela colocação
     cup(n, l) { const R = this.R, hum = R.seats.filter(s => !s.b).length; let a = Array.isArray(l) ? l.filter(g => typeof g === 'string' && Object.prototype.hasOwnProperty.call(REG, g)) : Object.keys(REG).filter(g => REG[g].max >= Math.min(8, hum) && REG[g].min <= R.seats.length); if (!a.length) a = ['magnata', 'festa']; for (let i = a.length - 1; i > 0; i--) { const j = seed32() % (i + 1);[a[i], a[j]] = [a[j], a[i]]; } const L = []; while (L.length < Math.max(2, Math.min(8, n))) L.push(a[L.length % a.length]); R.cup = { l: L, i: 0 }; R.seats.forEach(s => { s.pt = 0; }); this.cupGame(); }
-    cupGame() { const R = this.R, g = R.cup.l[R.cup.i], fast = { neon: { rod: 1, expl: 10 }, mira: { rod: 1, tempo: 10 }, reinos: { vida: 10, rod: 6 }, pane: { rod: 4, timer: 15 }, magnata: { clock: 8, size: 32 }, ludo: { tk: 2 }, conquista: { rounds: 8 }, damas: { lin: 2, timer: 12, clock: 5 }, festa: { rod: 6 }, velha: { mel: 2, timer: 8 }, velhona: { mel: 1, timer: 15, mode: 'some' }, bar: { cam: R.seats.length > 4 ? 3 : 4 }, cartas: { alvo: 3 }, fdp: { alvo: 3 }, stop: { rod: 3, tempo: 45 }, sinuca: { mode: R.seats.length > 2 ? 'mata' : 'nove', mel: 1, clock: 8 }, roleta: { bol: 5, cam: 2 }, cobaia: { rod: 5, expl: 10 }, cano: { vid: 3 }, botao: {}, truco: { mel: 1 }, ultima: { rod: 1 }, impostor: { rod: 3 }, rabisco: { rod: 1, tempo: 60 }, naval: { tam: R.seats.length > 2 ? 6 : 8 }, xadrez: { mode: 'relampago', clock: 10 }, bozo: { mode: 'rapido' }, pontos: { tam: 4 }, quiz: { rod: 5 }, boca: { rod: 1, tempo: 45 }, vinteum: { rod: 6 }, giro: { rod: 6 }, poquer: { rod: 8 }, pife: { rod: 1 }, bingo: { rod: 1 }, disse: { fol: R.seats.length > 4 ? 4 : 0, td: 60 }, party: { rod: 5, cost: 15, expl: 10, bon: 1, pm: ['serra', 'orla', 'vulcao', 'castelo', 'espaco', 'doces'][seed32() % 6] } }[g]; this.game(g, { ...(fast || {}), bot: R.cfg.bot }); }
-    nextCup() { const R = this.R; if (R.cup.i + 1 >= R.cup.l.length) { R.cup = null; return this.back(); } R.cup.i++; const cup = R.cup; this.back(); R.cup = cup; this.cupGame(); if (R.seats.length >= this.E.min) this.start(); else this.chR(); }
+    cupGame() { const R = this.R, g = R.cup.l[R.cup.i], fast = { briga: { rod: 1, expl: 10 }, neon: { rod: 1, expl: 10 }, mira: { rod: 1, tempo: 10 }, reinos: { vida: 10, rod: 6 }, pane: { rod: 4, timer: 15 }, magnata: { clock: 8, size: 32 }, ludo: { tk: 2 }, conquista: { rounds: 8 }, damas: { lin: 2, timer: 12, clock: 5 }, festa: { rod: 6 }, velha: { mel: 2, timer: 8 }, velhona: { mel: 1, timer: 15, mode: 'some' }, bar: { cam: R.seats.length > 4 ? 3 : 4 }, cartas: { alvo: 3 }, fdp: { alvo: 3 }, stop: { rod: 3, tempo: 45 }, sinuca: { mode: R.seats.length > 2 ? 'mata' : 'nove', mel: 1, clock: 8 }, roleta: { bol: 5, cam: 2 }, cobaia: { rod: 5, expl: 10 }, cano: { vid: 3 }, botao: {}, truco: { mel: 1 }, ultima: { rod: 1 }, impostor: { rod: 3 }, rabisco: { rod: 1, tempo: 60 }, naval: { tam: R.seats.length > 2 ? 6 : 8 }, xadrez: { mode: 'relampago', clock: 10 }, bozo: { mode: 'rapido' }, pontos: { tam: 4 }, quiz: { rod: 5 }, boca: { rod: 1, tempo: 45 }, vinteum: { rod: 6 }, giro: { rod: 6 }, poquer: { rod: 8 }, pife: { rod: 1 }, bingo: { rod: 1 }, disse: { fol: R.seats.length > 4 ? 4 : 0, td: 60 }, party: { rod: 5, cost: 15, expl: 10, bon: 1, pm: ['serra', 'orla', 'vulcao', 'castelo', 'espaco', 'doces', 'blocos'][seed32() % 7] } }[g]; this.game(g, { ...(eng(g).coop ? {tempo:45,mode:'leve'} : fast || {}), bot: R.cfg.bot }); }
+    nextCup() {
+      const R = this.R, cup = R.cup;
+      if (cup.i+1 >= cup.l.length) { R.cup=null; return this.back(); }
+      cup.i++;
+      this.cupGame();
+      this.back();
+      if (R.seats.length>=this.E.min) this.start();
+    }
     addBot() { const R = this.R, names = BOTS.filter(n => !R.seats.some(s => s.n === n)), n = names[seed32() % names.length]; R.seats.push({ id: 'b' + (seed32() % 1e6), b: 1, on: 1, w: 0, ...this.profile({ n, c: R.seats.length, ...RoomHost.randomLook() }) }); }
     leave(id) {
       const R = this.R, i = this.seatOf(id), au = R.aud.findIndex(s => s.id === id); if (i < 0 && au < 0) return; if (au >= 0) R.aud.splice(au, 1); else
@@ -87,12 +121,28 @@
       this.chR();
     }
     start() { // ordem sorteada
-      const R = this.R, E = this.E; if (E.needBot && E.needBot(R.cfg) && !R.seats.some(s => s.b)) { if (R.seats.length < MAX) this.addBot(); else R.cfg.mode = 'normal'; }
+      const R = this.R, E = this.E;
+      if (E.needBot?.(R.cfg) && !R.seats.some(s => s.b)) {
+        if (!R.cup?.custom && R.seats.length < MAX) this.addBot();
+        else R.cfg.mode = 'normal';
+      }
       if (E.par && R.seats.length % 2 && R.seats.length < E.max) this.addBot(); // jogo de duplas com gente ímpar: um bot completa
       // passou do limite do jogo: saem os bots, depois assiste quem esperou menos
-      if (R.seats.length > E.max) { const o = R.seats.map((s, i) => [s, i]).sort((x, y) => x[0].b - y[0].b || (y[0].wt || 0) - (x[0].wt || 0) || x[1] - y[1]).map(x => x[0]); R.seats = o.slice(0, E.max); R.aud = o.slice(E.max); R.aud.forEach(s => { s.wt = (s.wt || 0) + 1; }); } else R.aud = []; R.seats.forEach(s => { s.wt = 0; });
-      const a = this.R.seats; for (let i = a.length - 1; i > 0; i--) { const j = seed32() % (i + 1);[a[i], a[j]] = [a[j], a[i]]; } a.forEach(s => { s.miss = 0; s.afk = 0; });
-      this.S = E.create(this.R.cfg, a, seed32()); this.S.mm = a.map((s, i) => s.b ? i : a.findIndex(x => !x.b && x.id === s.id)); this.ck = this.R.cfg.clock * 60000; this.lt = this.now(); this.R.st = 'game'; this.seen = 0; this.busy = this.now() + 600; this.think = {}; this.em = null; this.chR(); this.after();
+      if (R.seats.length > E.max) { const o = R.seats.map((s, i) => [s, i]).sort((x, y) => x[0].b - y[0].b || (y[0].wt || 0) - (x[0].wt || 0) || x[1] - y[1]).map(x => x[0]); R.seats = o.slice(0, E.max); R.aud = o.slice(E.max); R.aud.forEach(s => { s.wt = (s.wt || 0) + 1; }); } else if (!R.cup?.custom) R.aud = [];
+      R.seats.forEach(s => { s.wt = 0; });
+      for (let i = R.seats.length-1; i>0; i--) {
+        const j = seed32() % (i+1);
+        [R.seats[i], R.seats[j]] = [R.seats[j], R.seats[i]];
+      }
+      Copa.alinhar(R);
+      const a = R.seats;
+      a.forEach(s => { s.miss = 0; s.afk = 0; });
+      this.S = E.create(this.R.cfg, a, seed32());
+      if (R.cup?.nt && ['briga','neon'].includes(R.g)) {
+        this.S.tm = a.map(s=>s.eq);
+        this.S.ph.m.tm = this.S.tm;
+      }
+      this.S.mm = a.map((s, i) => s.b ? i : a.findIndex(x => !x.b && x.id === s.id)); this.ck = this.R.cfg.clock * 60000; this.lt = this.now(); this.R.st = 'game'; this.seen = 0; this.busy = this.now() + 600; this.think = {}; this.em = null; this.chR(); this.after();
     }
     // quantas pessoas dividem o mesmo aparelho (escolha secreta é uma de cada vez)
     dev() { const c = {}; this.R.seats.forEach(s => { if (!s.b) c[s.id] = (c[s.id] || 0) + 1; }); return Math.max(1, ...Object.values(c)); }
@@ -103,12 +153,38 @@
       if (S.ph.k === 'over' && this.R.st !== 'over') { this.R.st = 'over'; this.award(); this.chR(); }
       this.onChange('G');
     }
-    award() { const S = this.S, R = this.R, r = this.E.ranking(S), w = S.win; R.seats.forEach((s, p) => { const won = w.p >= 0 && (w.t != null && S.tm ? S.tm[p] === w.t : p === w.p); if (won) s.w = (s.w || 0) + 1; if (R.cup) s.pt = (s.pt || 0) + (w.p < 0 ? 2 : won && S.tm ? 4 : S.tm ? 1 : POINTS[r.indexOf(p)]); }); const g = this.pontua ? this.pontua(S, R.seats, r) : {}; R.seats.forEach((s, p) => { s.rp = g[p] | 0; }); if (R.cup) { R.aud.forEach(s => { s.pt = (s.pt || 0) + 2; }); this.nextAt = this.busy + 20000; } }
-    arm() { this.tm = this.limit(); this.dead = this.tm ? this.busy + this.tm * 1000 + 900 : 0; this.think = {}; }
+    award() {
+      const S = this.S, R = this.R, rank = this.E.ranking(S), w = S.win;
+      if (R.cup?.custom) Copa.pontuar(R,S,rank);
+      R.seats.forEach((s,p)=>{
+        const won = w.p>=0 && (w.t!=null && S.tm ? S.tm[p]===w.t : p===w.p);
+        if (won) s.w=(s.w||0)+1;
+        if (R.cup && !R.cup.custom) s.pt=(s.pt||0)+(w.p<0 ? 2 : won && S.tm ? 4 : S.tm ? 1 : POINTS[rank.indexOf(p)]);
+      });
+      const g = this.pontua ? this.pontua(S,R.seats,rank) : {};
+      R.seats.forEach((s,p)=>{ s.rp=g[p]|0; });
+      if (R.cup) {
+        if (!R.cup.custom) R.aud.forEach(s=>{ s.pt=(s.pt||0)+2; });
+        this.nextAt = R.cup.custom ? 0 : this.busy+20000;
+      }
+    }
+    arm() { this.coopAt = this.now(); this.tm = this.limit(); this.dead = this.tm ? this.busy + this.tm * 1000 + 900 : 0; this.think = {}; }
     tick() {
       const S = this.S, E = this.E; if (!S) return; const now = this.now(); if (this.R.st === 'over' && this.R.cup && !this.local && now > (this.nextAt || Infinity)) { this.nextAt = 0; return this.nextCup(); } if (this.R.st !== 'game') return;
       if (this.R.cfg.clock && !S.last) { this.ck -= Math.min(1000, Math.max(0, now - (this.lt || now))); if (this.ck <= 0) { E.lastRound(S); this.after(); } } this.lt = now;
-      if (this.hold) { if (this.hold()) { if (this.dead) this.dead = now + this.tm * 1000 + 900; return; } } else if (now < this.busy) return; // no jogo local, o relógio espera a tela
+      if (this.hold) { if (this.hold()) { this.coopAt = now; if (this.dead) this.dead = now + this.tm * 1000 + 900; return; } } else if (now < this.busy) return; // no jogo local, o relógio espera a tela
+      if (E.coop && S.ph.k === 'servico') {
+        const ticks = Math.floor((now - this.coopAt) / 100);
+        if (ticks > 0) {
+          this.coopAt += ticks * 100;
+          E.step(S, ticks, p => {
+            const s = this.R.seats[p];
+            return s.b || !s.on || s.afk ? S.cfg.bot : 0;
+          });
+          this.after();
+        }
+        return;
+      }
       if (S.ph.rt) { if (this.dead && now > this.dead) { E.act(S, E.actors(S)[0], E.auto(S, 0)); this.after(); } return; } // o resultado vem do líder; sem notícia, sorteia
       for (const p of E.actors(S)) {
         const s = this.R.seats[p], away = !s.on || s.afk;

@@ -5,18 +5,71 @@
   const { kit, add, inst, glow } = AR.K, { VW, HOWTO, U } = root.RMViews;
   const estilo = document.createElement('style');
   estilo.textContent = `
-.neon-menu{position:absolute;z-index:1;top:6px;right:6px;background:white}
+.neon-menu{position:absolute;z-index:1;top:6px;right:6px;width:44px;height:44px;background:white}
 .neon-jogo .mh{right:56px}
+.neon-jogo .ms>span{justify-content:center}
+.neon-jogo .brf .card{min-height:0}
+.neon-jogo:not(.briga-jogo) .cb.ba::after{content:'segure';display:block;font:800 12px/1.1 "Nunito Sans",sans-serif}
+.briga-jogo .cb.ba{font-size:16px}
+.briga-jogo .cb.ba.lanca,.briga-jogo .cb.bj.fuga{background:#ffd345;color:var(--ink)}
+.briga-jogo .n2 .cp .cb.ba{font-size:clamp(11px,3.1vw,14px)}
+.neon-jogo .cb.ba.on{background:var(--sun)}
+.neon-jogo .cb.bj{-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.neon-jogo .n2{--lado:min(49vw,182px);--aro:clamp(92px,32vh,110px)}
+.neon-jogo .n2 .joy{width:var(--lado);height:calc(var(--aro) + 38px)}
+.neon-jogo .n2 .joy i{width:var(--aro);height:var(--aro);left:calc(50% - var(--aro)/2);bottom:30px}
+.neon-jogo .n2 .joy b{width:calc(var(--aro)/2);height:calc(var(--aro)/2);left:calc(50% - var(--aro)/4);bottom:calc(30px + var(--aro)/4)}
+.neon-jogo .n2 .cbs{left:0;width:var(--lado);justify-content:center;bottom:calc(var(--aro) + 45px);flex-direction:row;gap:8px}
+.neon-jogo .n2 .cp+.cp .cbs{left:auto;right:0;flex-direction:row-reverse}
+.neon-jogo .n2 .cb,.neon-jogo .n2 .cb.ba{width:calc((var(--lado) - 24px)/2);height:calc((var(--lado) - 24px)/2);font-size:15px}
+.neon-jogo .n2 .cn{left:0;width:var(--lado);text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px}
+.neon-jogo .n2 .cp+.cp .cn{left:auto;right:0}
 @media(min-width:900px){.neon-menu{top:14px;right:14px}.neon-jogo .mh{right:66px}}
-@media(max-width:550px){.neon-jogo .ms>span{flex-direction:column;gap:2px;padding:3px 0}.neon-jogo .ms .av{width:20px;height:20px}}
-@media(max-width:370px){.neon-jogo .n2 .cb{width:60px;height:60px}.neon-jogo .cbs{gap:6px;right:10px}.neon-jogo .cb{width:80px;height:80px}.neon-jogo .cb.ba{width:76px;height:76px}}
-@media(max-height:520px) and (orientation:landscape){.neon-jogo .brf{padding:10px 65px 10px 10px}.neon-jogo .brf .card{gap:6px}.neon-jogo .brf .card>p{font-size:15px}.neon-jogo .rl{display:none}}
+@media(max-width:550px),(max-width:820px) and (orientation:landscape){
+  .neon-jogo .ms>span{flex-direction:column;gap:2px;padding:3px 0}
+  .neon-jogo .ms .av{width:20px;height:20px}
+}
+@media(max-width:550px),(max-height:520px){
+  .neon-jogo .brf{padding:58px 12px 12px}
+  .neon-jogo .brf .card{gap:8px;padding:14px}
+  .neon-jogo .brf .card>p{font-size:16px}
+  .neon-jogo .kc{gap:5px}
+  .neon-jogo .kc span{font-size:14px;gap:5px;padding:5px 8px}
+  .neon-jogo .kc u{padding:2px 5px}
+  .neon-jogo .rl{display:none}
+}
+@media(max-width:380px){
+  .neon-jogo .n1 .cbs{gap:8px;right:10px}
+  .neon-jogo .n1 .cb,.neon-jogo .n1 .cb.ba{width:24vw;height:24vw}
+  .neon-jogo .n1 .joy i{left:12px;width:112px;height:112px}
+  .neon-jogo .n1 .joy b{left:40px;bottom:62px;width:56px;height:56px}
+}
+@media(max-height:580px) and (orientation:portrait){
+  .neon-jogo .n2{--lado:min(49vw,162px);--aro:96px}
+}
+@media(orientation:landscape){
+  .neon-jogo .ms{grid-template-columns:repeat(var(--jogadores),minmax(0,106px))}
+  .neon-jogo .n2{--lado:clamp(132px,26vw,176px)}
+  .neon-jogo .n1 .cbs{flex-direction:column-reverse;gap:14px;bottom:24px;right:clamp(18px,5vw,42px)}
+  .neon-jogo .n1 .cb,.neon-jogo .n1 .cb.ba{width:clamp(70px,27vh,98px);height:clamp(70px,27vh,98px);margin:0}
+  .neon-jogo .n1 .joy i{width:112px;height:112px;left:18px}
+  .neon-jogo .n1 .joy b{width:56px;height:56px;left:46px;bottom:62px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .neon-jogo .brf{place-items:center;padding:56px 12px 10px}
+  .neon-jogo .brf .card{gap:5px;padding:8px 14px;max-width:540px}
+  .neon-jogo .brf .card>p{font-size:15px}
+  .neon-jogo .bh h2{font-size:23px}
+  .neon-jogo .brf .btn{min-height:44px}
+  .neon-jogo .kc{justify-content:center}
+}
 `;
   document.head.appendChild(estilo);
   const TAU = Math.PI * 2, anel = (g, r, w, y, cor) =>
     add(g, new T.RingGeometry(r - w, r, 80).rotateX(-Math.PI / 2), glow(cor), 0, y, 0);
   const cores = { friburgo: ['#34f5ff', '#ff57b7'], rio: ['#80ffbe', '#ffb340'], mundo: ['#b999ff', '#37fcda'] };
-  function pista({ st, g, w, cols, S }) {
+  function pista(contexto) {
+    const { st, g, w, cols, S } = contexto;
     const [a, b] = cores[S.cfg.map], redonda = w.id === 'borda';
     const base = new T.Group();
     g.add(base);
@@ -119,15 +172,19 @@
   }
   AR.VIS.rebote = AR.VIS.orbita = AR.VIS.borda = pista;
 
-  VW.neon = A => {
+  // O mesmo painel de disputa atende às duas séries de arenas.
+  const serie = (A,briga) => {
+    const fundo = id => ({boia:'orla', carga:'vulcao', molas:'espaco'})[id] || 'espaco';
     const st = A.st;
     let arena, V, bonecos;
     const fechar = () => { if (arena) arena.close(); arena = null; };
     const abrir = (S, m) => {
       if (arena && arena.m.sd !== m.sd) fechar();
       if (!arena) {
-        arena = new AR.Arena(A, S, m, 'espaco');
+        arena = new AR.Arena(A, S, m, fundo(m.g));
         arena.box.classList.add('neon-jogo');
+        if (briga) arena.box.classList.add('briga-jogo');
+        arena.box.style.setProperty('--jogadores', arena.w.m);
         const menu = document.createElement('button');
         menu.className = 'ib neon-menu';
         menu.setAttribute('aria-label', 'Menu da partida');
@@ -138,17 +195,24 @@
       arena.S = S;
     };
     function previa(S) {
-      const g = st.setTable(S.cfg, A.light(), 13, 13, { bare: 1, none: 1, skin: PS.SK.espaco });
-      PS.back('espaco', g, st);
-      const cols = A.cols(), id = S.cfg.mode === 'circuito' ? 'rebote' : S.cfg.mode;
-      const w = M.world(id, 93, S.pl.length, { rr: M.rng(4) }), vis = pista({ st, g, w, cols, S });
+      const id = S.cfg.mode === 'circuito' ? (briga ? 'boia' : 'rebote') : S.cfg.mode;
+      const skin = fundo(id), cols = A.cols();
+      const g = st.setTable(S.cfg, A.light(), 13, 13, { bare: 1, none: 1, skin: PS.SK[skin] });
+      PS.back(skin, g, st);
+      const w = M.world(id, 93, S.pl.length, { rr: M.rng(4) }), contexto = {st,g,w,cols,S};
+      const vis = AR.VIS[id](contexto);
       bonecos = w.P.map((p, i) => {
         const tk = st.token(A.look(i), cols[i], 3.2, 1);
         tk.position.set(p.x, 0, p.z); tk.m.rotation.y = p.x > 0 ? -0.65 : 0.65;
         g.add(tk); return tk;
       });
+      contexto.tk = bonecos;
       const anima = () => {
         const t = performance.now() / 1000;
+        if (briga) {
+          w.P.forEach((p,i)=>{ bonecos[i].m.rotation.y = p.a + Math.sin(t*1.8+i)*.4; });
+          return vis.tick(t%9,1/30);
+        }
         w.K.tiros = w.P.map((p, i) => {
           const a = w.def.mira(w, p), vx = Math.sin(a), vz = Math.cos(a), d = 1 + (t * 0.5 + i * 0.38) % 1 * 3.4;
           return { i, x: p.x + d * vx, z: p.z + d * vz, vx: vx * 10, vz: vz * 10 };
@@ -158,8 +222,8 @@
       anima(); st.ticks.push(() => { if (!arena) anima(); });
       st.tv = { t: [0, 0.55, 0], az: 0.08, pit: 0.72, w: 12, d: 11.7, h: 2, up: 1 };
     }
-    const marca = (g, v) => g !== 'borda' ? U.pl(v, 'ponto', 'pontos')
-      : v >= 9000 ? 'de pé' : (v / 100).toFixed(1).replace('.', ',') + ' s';
+    const marca = (g, v) => M.DEF[g].kind !== 'surv' ? U.pl(v, 'ponto', 'pontos')
+      : v >= 9000 ? (briga ? U.pl(Math.floor((v-9000)/100),'vida','vidas') + ' · ' + U.pl(v%100,'arremesso','arremessos') : 'de pé') : (v / 100).toFixed(1).replace('.', ',') + ' s';
     return {
       build(S) { V = S; previa(S); },
       sync(S) { V = S; if (arena && (!S.ph.m || S.ph.m.sd !== arena.m.sd)) fechar(); },
@@ -192,6 +256,14 @@
       },
     };
   };
+  VW.neon = A => serie(A,false);
+  VW.briga = A => serie(A,true);
+  HOWTO.briga = [
+    ['hand-fist','Agarre um rival','Ande com a alavanca ou WASD. Aproxime-se e toque em Agarrar ou aperte E. De longe, você dá um passo rápido na direção do rival.'],
+    ['hand-grabbing','Mire e lance','Vire para uma borda e toque de novo para lançar o rival. Depois de um segundo e meio, o arremesso sai sozinho.'],
+    ['person-simple-run','Escape a tempo','Se alguém agarrar você, toque duas vezes em Pular ou aperte Espaço duas vezes. No mesmo teclado, o segundo jogador usa setas, Shift direito e Enter.'],
+    ['medal','Fique de pé','Cada um tem três vidas. Derrube os rivais para ser o último de pé. Se o tempo acabar, valem as vidas restantes e depois os arremessos.'],
+  ];
   HOWTO.neon = [
     ['game-controller', 'Duelo na arena', 'Use a alavanca ou WASD para andar. No mesmo aparelho, a segunda pessoa usa as setas ou o outro lado da tela.'],
     ['crosshair', 'Atire e desvie', 'A mira segue o rival mais perto. Segure E para atirar e pule com Espaço. A segunda pessoa atira com Shift direito e pula com Enter.'],
