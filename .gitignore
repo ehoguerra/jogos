@@ -1,0 +1,10 @@
+node_modules
+# ajustes só deste servidor
+docker-compose.override.yml
+# contas e ranking nunca vão para o repositório
+dados
+copia-das-contas
+*.sqlite*
+*.db*
+.env*
+*.log

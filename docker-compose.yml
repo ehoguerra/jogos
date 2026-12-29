@@ -1,0 +1,12 @@
+services:
+  role-magnata:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      MAX_ROOMS: 500
+    volumes:
+      - contas:/dados
+volumes:
+  contas:

@@ -1,0 +1,15 @@
+/* Rolê — desenho das cartas de baralho: em 3D na mesa e em botão no painel. Usado por Blackjack, Pôquer e Pife. */
+(function (root) {
+  'use strict';
+  const B = root.RMBaralho, { mix, ico, txt, rr } = root.RMViews.U, NI = ['diamond', 'spade', 'heart', 'club'], NC = ['#e5383b', '#241a2e', '#e5383b', '#241a2e'], CJ = '#7d3fe0', CW = 0.92, CH = 1.32;
+  const cor = c => B.curinga(c) ? CJ : NC[B.n(c)], icone = c => B.curinga(c) ? 'mask-happy' : NI[B.n(c)];
+  // c: contexto do st.board com a carta em pé; unidades de 100 por metro
+  const frente = (x, c) => { x.save(); const w = CW * 100, h = CH * 100, k = cor(c), t = B.curinga(c) ? '' : B.VAL[B.v(c)]; rr(x, 0, 0, w, h, 11, '#fffdf6'); if (t) { txt(x, t, t.length > 1 ? 21 : 18, 21, t.length > 1 ? 27 : 30, k); ico(x, icone(c), 18, 45, 20, k); ico(x, icone(c), w / 2 + 6, h / 2 + 9, 56, k); txt(x, t, w - (t.length > 1 ? 22 : 18), h - 18, t.length > 1 ? 25 : 28, k); } else { ico(x, 'mask-happy', w / 2, h / 2 - 8, 62, k); txt(x, 'CURINGA', w / 2, h - 22, 16, k); } x.restore(); };
+  const verso = (x, c1 = '#7d2b40', c2 = '#ffc928') => { const w = CW * 100, h = CH * 100; rr(x, 0, 0, w, h, 11, '#fffdf6'); rr(x, 6, 6, w - 12, h - 12, 8, c1); x.strokeStyle = c2; x.lineWidth = 3; x.strokeRect(13, 13, w - 26, h - 26); ico(x, 'star', w / 2, h / 2, 42, c2); };
+  /* carta deitada na mesa: devolve o mesh do st.board, já com .vira(c) para trocar a face (c < 0 = verso). Quem chama posiciona e adiciona. */
+  const carta = (st, c, y = 0.05, tam = 1) => { const g = st.board(CW * tam, CH * tam, 200, x => { x.scale(tam, tam); if (c == null || c < 0) verso(x); else frente(x, c); }, y); g.c = c; g.vira = k => { if (g.c === k) return; g.c = k; g.redraw(x => { x.scale(tam, tam); if (k == null || k < 0) verso(x); else frente(x, k); }); }; return g; };
+  /* carta no painel. Ponha dentro de <div class="cts bar">. o = { i: índice, at: atributos, cls: classes, sel: marcada, peq: rótulo embaixo } */
+  const bt = (ic, c, o = {}) => `<button class="ct bj ${o.cls || ''}${o.sel ? ' on' : ''}" ${o.i != null ? `data-i="${o.i}"` : ''} style="--c:${cor(c)}" ${o.at || ''} aria-label="${B.nome(c)}"><b>${B.curinga(c) ? '' : B.VAL[B.v(c)]}</b>${ic(icone(c))}${o.peq ? `<small>${o.peq}</small>` : ''}</button>`;
+  const st0 = document.createElement('style'); st0.textContent = '.bar .ct.bj{width:62px;height:88px;position:relative;gap:1px}.bar .bj b{font-size:27px;color:var(--c)}.bar .bj svg{width:29px;height:29px}.bar .bj small{position:absolute;left:-3px;right:-3px;bottom:-9px;background:var(--sun);color:var(--ink);border-radius:8px;font:12px/1.5 var(--d)}.bar.mini .ct.bj{width:46px;height:62px}.bar.mini .bj b{font-size:20px}.bar.mini .bj svg{width:20px;height:20px}@media(max-width:350px){.bar .ct.bj{width:54px;height:78px}}@media(max-height:520px){.bar .ct.bj{width:54px;height:74px}.bar .bj b{font-size:23px}.bar .bj svg{width:24px;height:24px}}'; document.head.appendChild(st0);
+  root.RMCartas = { CW, CH, cor, icone, frente, verso, carta, bt, mix };
+})(self);
