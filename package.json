@@ -1,8 +1,8 @@
 {
   "name": "role-de-tabuleiro",
-  "version": "5.5.0",
+  "version": "5.6.0",
   "private": true,
-  "description": "Quarenta e cinco jogos 3D com salas online",
+  "description": "Cinquenta jogos 3D com salas online",
   "scripts": {
     "start": "node server.js",
     "test": "node --test tools/*.test.js"

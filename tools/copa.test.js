@@ -170,3 +170,32 @@ test('Reconexão entre etapas preserva lugar, time e pontuação sem incluir a p
   assert.equal(bia.eq,1);
   assert.deepEqual(bia.parciais,[25]);
 });
+
+test('Gincana e Dupla de Ouro preservam equipes compatíveis e atribuem os pontos do campeonato',()=>{
+  for(const [g,teams] of [['parceria',[2,1,0,1,2,0]],['torcida',[1,0,1,1,0]]]) {
+    const h=sala(teams.length), nt=Math.max(...teams)+1;
+    h.msg('a',{...copa,nt,teams,l:[g],v:[20]});
+    h.msg('a',{t:'start'});
+    const times=h.R.seats.map(q=>q.eq);
+    assert.deepEqual(h.S.tm,times);
+    for(let i=0;i<3;i++) {
+      assert.deepEqual(h.S.ph.m.tm,times);
+      const sd=h.S.ph.m.sd;
+      for(const p of h.E.actors(h.S)) h.msg('a',{t:'act',p,a:{t:'ok',sd}});
+      const s=times.map(t=>t===0?(g==='parceria'?20:1000):0);
+      h.msg('a',{t:'act',sd,a:{t:'mg',s}});
+    }
+    assert.equal(h.R.st,'over');
+    for(const q of h.R.seats) assert.deepEqual(q.parciais,[q.eq===0?20:4]);
+  }
+});
+
+test('Campeonato por duplas pede pares completos antes de iniciar a competição',()=>{
+  const h=sala(5);
+  h.msg('a',{...copa,nt:0,l:['festival','parceria'],v:[10,20]});
+  assert.match(Copa.pendencia(h.R),/número par/);
+  h.msg('a',{t:'start'});
+  assert.equal(h.R.st,'lobby');
+  h.msg('a',{t:'bot'});
+  assert.equal(Copa.pendencia(h.R),'');
+});

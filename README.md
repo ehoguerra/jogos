@@ -1,9 +1,14 @@
 # Rolê de Tabuleiro
 
-Quarenta e cinco jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e salas online. A mesma sala permite trocar de jogo, sortear uma Noite de Jogos ou montar um campeonato com etapas e times.
+Cinquenta jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e salas online. A mesma sala permite trocar de jogo, sortear uma Noite de Jogos ou montar um campeonato com etapas e times.
 
 | Jogo | Pessoas | Modos |
 |---|---|---|
+| Dupla de Ouro | 4, 6 ou 8 | Circuito, Laço de Luz, Regata a Dois, Cofre Duplo |
+| Gincana | 4 a 8 | Circuito, Liga as Estrelas, Pula Corda, Três Fronteiras |
+| Um contra Todos | 3 a 8 | Circuito, Fuga do Holofote, Defesa do Castelo, Segredo dos Cofres |
+| Festa Relâmpago | 2 a 8 | Circuito, Fatia Perfeita, Pouso Lunar, Maré de Pérolas |
+| Baú Pirata | 2 a 8 | Caça ao tesouro, Maré virada |
 | Briga de Mola | 2 a 8 | Circuito, Boia à deriva, Carga solta, Trinca de molas |
 | Chapa Quente | 2 a 4 | Cooperativo, leve a turbo |
 | Docas a Mil | 2 a 4 | Cooperativo, leve a turbo |
@@ -60,6 +65,28 @@ Sobrou gente além do limite do jogo? Assiste e entra na próxima.
 - Para jogar sem internet, entre uma vez com conexão e aguarde **Jogos locais disponíveis sem internet** em **Ajustes**. Dá para jogar com bots ou no mesmo aparelho. Salas online, contas e ranking precisam de conexão.
 - O jogo requer WebGL 2. A qualidade automática reduz o trabalho gráfico em aparelhos com menos memória. Se o jogo estiver lento, escolha **Leve** em **Ajustes**.
 
+## Minijogos e circuitos
+
+Na sala do **Rolê Party**, abra **Minijogos**. Use **Só as novas** para selecionar as 12 provas novas entre as 59 disponíveis. Os atalhos por formato mudam a seleção inteira. Para repetir uma única prova, toque em **Só esta** e escolha **Copa dos minijogos** em **Modo**. Se a turma não couber nas provas escolhidas, a sala avisa. O sorteio usa apenas provas compatíveis com quem ainda está jogando. Se não restar nenhuma, entram três alternativas individuais.
+
+Na categoria **Circuitos**, você pode jogar essas mesmas provas sem tabuleiro. Toque no nome do circuito para escolher uma prova específica ou use as setas. As instruções antes de cada prova indicam o seu papel e os controles. Cabem duas pessoas nos controles de toque simultâneos. Se houver mais gente no mesmo aparelho, quem não tiver controle naquela prova joga no automático. Para todos controlarem ao mesmo tempo, dividam a turma entre celulares em uma sala online.
+
+| Circuito | O que fazer | Link para experimentar |
+|---|---|---|
+| Dupla de Ouro | Capture vaga-lumes com o fio, reme no ritmo do parceiro e siga as setas para abrir o cofre. | `/?jogo=parceria&prova=remo` |
+| Gincana | Ocupe as estrelas, pule corda em conjunto e empurre as bolas para o outro lado. | `/?jogo=torcida&prova=cordao` |
+| Um contra Todos | Alterne entre perseguir e fugir da luz, defenda o castelo e esconda ou encontre a chave. | `/?jogo=chefao&prova=cofres` |
+| Festa Relâmpago | Corte o bolo no alvo, controle o freio na Lua e nade até as pérolas. | `/?jogo=festival&prova=pouso` |
+
+Com dois amigos e bots, **Dupla de Ouro** e **Gincana** colocam os amigos juntos por padrão. Desative **Dois amigos no mesmo lado** na sala para jogar um contra o outro. A opção funciona no mesmo aparelho e online.
+
+- **Dupla de Ouro** mantém os pares até o fim. Cada dupla superada vale um ponto e o primeiro lugar dá mais um. As duas pessoas recebem a mesma pontuação. Em partida avulsa, a sala completa um grupo de cinco ou sete com um bot. No Party, o sorteio exige quatro, seis ou oito participantes ativos e preserva os pares do tabuleiro quando possível.
+- **Gincana** vale três pontos por vitória para todo o time e um por empate. Em campeonatos, Gincana usa os dois times escolhidos se eles diferirem em até uma pessoa. Dupla de Ouro aproveita equipes formadas por pares.
+- **Um contra Todos** dá a cada pessoa uma vez de chefão por volta. A vitória solo vale três pontos. No grupo, cada pessoa ganha um ponto por vitória. No circuito completo, os líderes empatados jogam uma final de Fatia Perfeita valendo um ponto. Se o empate persistir, a partida termina empatada.
+- **Festa Relâmpago** dá um ponto por adversário superado e mais um pelo primeiro lugar.
+
+**Baú Pirata** (`/?jogo=piratas`) está em **Cartas e fichas**. Cada pessoa toca numa carta de 1 a 6 em segredo. O maior lance único leva a joia. Se saírem 6, 6 e 3, vence o 3. Quando todos os lances se anulam, o prêmio passa ao leilão seguinte, se houver. As cartas voltam a cada cinco rodadas. Em **Maré virada**, o menor lance único vence nas rodadas pares. Vence quem acumula mais pontos e a quantidade de baús desempata.
+
 ## Mapas do Rolê Party
 
 Na tela inicial, escolha **Rolê Party** e toque no nome do mapa para comparar os 12 traçados por tamanho. Na sala, abra **Mapa** para consultar o atalho e o efeito especial de cada tabuleiro. A tabela mostra os cinco novos mapas.
@@ -107,7 +134,7 @@ Abra **Cooperativos** para jogar com amigos ou com bots. Toque no nome de uma ba
 
 O filtro **Novos** reúne os destaques. Todos têm bots e entram nos campeonatos.
 
-- **Briga de Mola** (`/?jogo=briga`) tem três arenas e três vidas por rodada. Aproxime-se, toque em **Agarrar**, mire com a alavanca e toque em **Lançar**. Para escapar, pule duas vezes. As arenas também aparecem entre os 47 minijogos do Rolê Party.
+- **Briga de Mola** (`/?jogo=briga`) tem três arenas e três vidas por rodada. Aproxime-se, toque em **Agarrar**, mire com a alavanca e toque em **Lançar**. Para escapar, pule duas vezes. As arenas também aparecem entre os 59 minijogos do Rolê Party.
 - **Rolê Party** (`/?jogo=party`) ganhou a **Vila dos Blocos**, com 46 casas, pontes, túnel e uma hélice que derruba andares. Gaste blocos para erguer ou reforçar uma torre, abrir caminho ou acelerar no dado. A primeira torre rival encontrada cobra duas moedas por andar. Selecione **Construtores** para jogar oito rodadas. Em **Regras**, as torres podem ser ativadas nos outros tabuleiros.
 
 - **Arena Neon** (`/?jogo=neon`) reúne duelos e partidas de até oito pessoas em tempo real. Segure **Atirar** para disparar contra o rival mais próximo e pule para desviar. No teclado, use WASD, E e Espaço. A segunda pessoa usa as setas, Shift direito e Enter. No Ricochete, acertar depois de quicar vale o dobro. Em Órbita, dispute o círculo dourado. Em Sem chão, fique na ilha que encolhe. As três provas também entram no Rolê Party.
@@ -178,7 +205,9 @@ docker compose exec role-magnata node contas.js senha "Apelido da pessoa"   # mo
 | `js/lapis.js` | Desenhar com o dedo e repetir o desenho traço a traço (Rabisco e Disse me Disse). |
 | `js/w-cah.js` | Baralho oficial de Cartas Contra a Humanidade em português, © Cards Against Humanity, LLC, licença CC BY-NC-SA 4.0. Exige crédito e proíbe uso comercial: não cobre pelo jogo nem ponha anúncio com este baralho ligado. |
 | `js/w-data.js` | Frases e respostas dos dois baralhos, categorias e dicionário dos bots do Stop. É aqui que se acrescentam cartas. |
-| `js/p-core.js`, `js/f-core.js`, `js/n-core.js`, `js/b-core.js` | Motor e regras dos 47 minijogos em tempo real do Rolê Party. |
+| `js/p-core.js`, `js/circuitos.js`, `js/*-core.js` | Motor e regras dos 59 minijogos em tempo real do Rolê Party. |
+| `js/g-circuitos.js`, `js/v-neon.js`, `js/{d,t,u,r}-scene.js` | Pontuação e telas dos circuitos, com arenas compartilhadas pelo Party. |
+| `js/g-piratas.js`, `js/v-piratas.js` | Regras, leilão simultâneo, bots e ilha do Baú Pirata. |
 | `js/g-neon.js`, `js/g-mira.js`, `js/g-pane.js`, `js/g-reinos.js` | Regras de Arena Neon, Briga de Mola, Mira Relâmpago, Pane na Fábrica e Reinos de Bolso. Cada arquivo tem uma vista correspondente com o prefixo `v-`. |
 | `js/copa.js`, `js/v-copa.js` | Configuração, validação, pontuação e classificação dos campeonatos. |
 | `js/g-coop.js`, `js/c-*.js`, `js/v-coop.js` | Motor comum, quatro jogos cooperativos e interface de toque. A sala calcula movimentos, ações e prazos a cada décimo de segundo. |
@@ -215,7 +244,7 @@ Cada aparelho simula o próprio boneco e manda a posição 12 vezes por segundo;
 
 ## Testes dos novos jogos
 
-Rode `npm test` para conferir regras, bots, limites de tempo, restauração e sigilo das mãos. Para simular as arenas com três aparelhos e 90 ms de atraso, rode `node tools/atraso.js rebote,orbita,borda,boia,carga,molas 90`.
+Rode `npm test` para conferir regras, bots, limites de tempo, restauração e sigilo das mãos. Para simular as arenas com três aparelhos e 90 ms de atraso, use `node tools/atraso.js rebote,orbita,borda,boia,carga,molas 90` ou `node tools/atraso.js lume,remo,eclusa,constela,cordao,bastioes,holofote,muralha,cofres,fatia,pouso,perolas 90 10`.
 
 ## Limites conhecidos
 

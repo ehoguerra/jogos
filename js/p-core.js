@@ -42,7 +42,7 @@
   const Z = { x: 0, z: 0, j: 0, a: 0, h: 0, d: -1 }; // j e a: apertou agora; h: segurando; d: seta apertada (0 cima, 1 direita, 2 baixo, 3 esquerda)
   // um passo do mundo: inp(i) devolve o comando dos bonecos deste aparelho; bots são do líder
   function tick(w, dt, inp) {
-    w.t += dt; w.tk = (w.tk || 0) + 1; const O = w.tk % 2 ? w.L : (w.Lr = w.Lr || w.L.slice().reverse()); for (const i of O) { const p = w.P[i]; if (!p.own) { if (w.def.rem) w.def.rem(w, p, dt); continue; } let I = inp && inp(i); if (!I) { I = p.al && w.t >= 0 && !w.end && w.def.bot ? w.def.bot(w, p, dt) || Z : Z; } step(w, p, dt, I); } if (w.def.tick && !w.end) w.def.tick(w, dt);
+    w.t += dt; w.tk = (w.tk || 0) + 1; const O = w.tk % 2 ? w.L : (w.Lr = w.Lr || w.L.slice().reverse()); for (const i of O) { const p = w.P[i]; if (!p.own) { if (w.def.rem) w.def.rem(w, p, dt); else glide(w, p, dt); continue; } let I = inp && inp(i); if (!I) { I = p.al && w.t >= 0 && !w.end && w.def.bot ? w.def.bot(w, p, dt) || Z : Z; } step(w, p, dt, I); } if (w.def.tick && !w.end) w.def.tick(w, dt);
     if (w.lead && !w.end && w.t > 0 && over(w)) w.end = w.t;
   }
   function over(w) {

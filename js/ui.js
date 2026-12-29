@@ -6,9 +6,9 @@
   const face = (s, z) => stage ? `<img src="${stage.thumb({ t: s.t, k: s.k }, COLORS[s.c])}" alt="" ${z || ''}>` : '', av = s => `<span class="av" style="background:${COLORS[s.c]}">${face(s)}</span>`;
   const LVN = { friburgo: ['', 'Chalé', 'Vila', 'Pousada', 'Castelo'], rio: ['', 'Casa', 'Sobrado', 'Prédio', 'Marco'], mundo: ['', 'Casa', 'Bloco', 'Torre', 'Marco'] }, LVI = ['', 'house', 'buildings', 'building', 'castle-turret'];
   const EMP = { tempo: 'O tempo acabou com empate na frente', pontos: 'Ninguém ficou na frente sozinho', votos: 'Ninguém ficou na frente sozinho' }; // no empate, o motivo de vitória não serve
-  const HOW = { bust: 'Quebrou todos os rivais', tri: 'Fechou as cores completas', line: 'Vitória de linha: um lado inteiro', res: 'Fechou os passeios', time: 'Maior patrimônio no fim do tempo', elim: 'Sobrou até o fim', meta: 'Bateu a meta de patrimônio' }, TN = ['A', 'B', 'C', 'D'], SEC = [['Cooperativos', ['chapa', 'docas', 'pocao', 'horta']], ['Ação e PvP', ['briga', 'neon', 'mira']], ['Festa e blefe', ['party', 'pane', 'cobaia', 'botao', 'cano', 'bar', 'impostor', 'rabisco', 'disse', 'quiz', 'boca', 'cartas', 'fdp', 'stop', 'festa']], ['Mesa de bar', ['truco', 'ultima', 'bozo', 'sinuca', 'roleta', 'domino']], ['Cartas e fichas', ['reinos', 'poquer', 'vinteum', 'pife', 'giro', 'bingo']], ['Tabuleiro', ['magnata', 'ludo', 'conquista', 'sobe', 'naval', 'xadrez']], ['Rapidinhos', ['velha', 'velhona', 'pontos', 'quatro', 'damas']]].map(([n, L]) => [n, L.filter(g => g === 'magnata' || (REG[g] && root.RMViews.VW[g]))]).filter(x => x[1].length), ORDER = SEC.flatMap(x => x[1]), NB = { briga: 2, chapa: 1, docas: 1, pocao: 1, horta: 1, reinos: 1, mira: 1, neon: 1, xadrez: 1, naval: 1, damas: 1, quatro: 1, velha: 1, velhona: 1, sinuca: 1 }, DEMO = { briga: 0, chapa: 0, docas: 0, pocao: 0, horta: 0, neon: 0, mira: 4, pane: 4, reinos: 12, vinteum: 6, giro: 5, poquer: 10, pife: 12, bingo: 14, disse: 0, xadrez: 14, bozo: 6, pontos: 16, quiz: 3, boca: 3, cano: 6, botao: 5, truco: 3, ultima: 9, impostor: 5, rabisco: 9, naval: 30, magnata: 90, ludo: 60, sobe: 22, conquista: 60, domino: 13, damas: 14, quatro: 22, festa: 18, party: 64, velha: 5, velhona: 14, bar: 5, cartas: 3, fdp: 3, stop: 0, sinuca: 2, roleta: 3 };
-  const filtros = [SEC[0], ['Novos', ['briga', 'party', 'neon', 'mira', 'pane', 'reinos'].filter(g => ORDER.includes(g))], ...SEC.slice(1)];
-  const st0 = N.store.get('rm_set') || {}, set = { q: st0.q || 'auto', light: st0.light || 'dia', snd: st0.snd !== false, me: { n: '', c: Math.floor(Math.random() * 8), ...RoomHost.look(st0.me || { t: Math.floor(Math.random() * 7) }), ...(st0.me ? { n: st0.me.n || '', c: st0.me.c % 8 } : {}) }, map: M.MAPS[st0.map] ? st0.map : 'friburgo', game: REG[st0.game] ? st0.game : 'chapa', cfgs: st0.cfgs || { magnata: st0.cfg || {} } }, save = () => N.store.set('rm_set', set), stat = N.store.get('rm_st') || {}, dkOf = (g, c) => g + c.map + (c.size || c.pm) + (['velha', 'velhona', 'sinuca', 'bar', 'neon', 'briga', 'reinos'].includes(g) ? c.mode : ''); let cat = -1;
+  const HOW = { bust: 'Quebrou todos os rivais', tri: 'Fechou as cores completas', line: 'Vitória de linha: um lado inteiro', res: 'Fechou os passeios', time: 'Maior patrimônio no fim do tempo', elim: 'Sobrou até o fim', meta: 'Bateu a meta de patrimônio' }, TN = ['A', 'B', 'C', 'D'], SEC = [['Cooperativos', ['chapa', 'docas', 'pocao', 'horta']], ['Circuitos', ['parceria','torcida','chefao','festival']], ['Ação e PvP', ['briga', 'neon', 'mira']], ['Festa e blefe', ['party', 'pane', 'cobaia', 'botao', 'cano', 'bar', 'impostor', 'rabisco', 'disse', 'quiz', 'boca', 'cartas', 'fdp', 'stop', 'festa']], ['Mesa de bar', ['truco', 'ultima', 'bozo', 'sinuca', 'roleta', 'domino']], ['Cartas e fichas', ['piratas','reinos', 'poquer', 'vinteum', 'pife', 'giro', 'bingo']], ['Tabuleiro', ['magnata', 'ludo', 'conquista', 'sobe', 'naval', 'xadrez']], ['Rapidinhos', ['velha', 'velhona', 'pontos', 'quatro', 'damas']]].map(([n, L]) => [n, L.filter(g => g === 'magnata' || (REG[g] && root.RMViews.VW[g]))]).filter(x => x[1].length), ORDER = SEC.flatMap(x => x[1]), NB = { briga: 2, chapa: 1, docas: 1, pocao: 1, horta: 1, reinos: 1, mira: 1, neon: 1, xadrez: 1, naval: 1, damas: 1, quatro: 1, velha: 1, velhona: 1, sinuca: 1 }, DEMO = { parceria:0, torcida:0, chefao:0, festival:0, piratas:0, briga: 0, chapa: 0, docas: 0, pocao: 0, horta: 0, neon: 0, mira: 4, pane: 4, reinos: 12, vinteum: 6, giro: 5, poquer: 10, pife: 12, bingo: 14, disse: 0, xadrez: 14, bozo: 6, pontos: 16, quiz: 3, boca: 3, cano: 6, botao: 5, truco: 3, ultima: 9, impostor: 5, rabisco: 9, naval: 30, magnata: 90, ludo: 60, sobe: 22, conquista: 60, domino: 13, damas: 14, quatro: 22, festa: 18, party: 64, velha: 5, velhona: 14, bar: 5, cartas: 3, fdp: 3, stop: 0, sinuca: 2, roleta: 3 };
+  const filtros = [SEC[0], ['Novos', ['party','parceria','torcida','chefao','festival','piratas','briga', 'neon', 'mira', 'pane', 'reinos'].filter(g => ORDER.includes(g))], ...SEC.slice(1)];
+  const st0 = N.store.get('rm_set') || {}, set = { q: st0.q || 'auto', light: st0.light || 'dia', snd: st0.snd !== false, me: { n: '', c: Math.floor(Math.random() * 8), ...RoomHost.look(st0.me || { t: Math.floor(Math.random() * 7) }), ...(st0.me ? { n: st0.me.n || '', c: st0.me.c % 8 } : {}) }, map: M.MAPS[st0.map] ? st0.map : 'friburgo', game: REG[st0.game] ? st0.game : 'chapa', cfgs: st0.cfgs || { magnata: st0.cfg || {} } }, save = () => N.store.set('rm_set', set), stat = N.store.get('rm_st') || {}, dkOf = (g, c) => g + c.map + (c.size || c.pm) + (['velha', 'velhona', 'sinuca', 'bar', 'neon', 'briga','parceria','torcida','chefao','festival', 'reinos'].includes(g) ? c.mode : ''); let cat = -1;
   // Um link pode abrir direto na prévia de um jogo do catálogo.
   const jogoLink = new URLSearchParams(location.search).get('jogo');
   if (ORDER.includes(jogoLink)) {
@@ -19,6 +19,15 @@
   const PMP = root.RMPMaps, PT = REG.party, MD = root.RMMini.DEF, drop = () => { if (view && view.free) view.free(); view = null; };
   const mapaLink = new URLSearchParams(location.search).get('mapa');
   if (jogoLink === 'party' && PMP.ORDER.includes(mapaLink)) set.cfgs.party = { ...set.cfgs.party, pm:mapaLink };
+  const provas = root.RMMini;
+  const antigas = provas.ORD.filter(g=>!provas.NOVOS.includes(g));
+  // Uma seleção manual deve continuar intacta mesmo após atualizar o app.
+  if (set.cfgs.party?.mgs?.length===antigas.length && antigas.every(g=>set.cfgs.party.mgs.includes(g)) && !st0.provas59)
+    set.cfgs.party.mgs=provas.ORD.slice();
+  set.provas59=true;
+  const minhaProva = new URLSearchParams(location.search).get('prova');
+  if (REG[jogoLink]?.circuito?.provas.includes(minhaProva))
+    set.cfgs[jogoLink]={...set.cfgs[jogoLink],mode:minhaProva};
   const myCfg = (g = set.game) => ({ ...(set.cfgs[g] || {}), map: set.map });
   X.set(set.snd); addEventListener('pointerdown', () => X.start(), { capture: true }); addEventListener('keydown', () => X.start(), { capture: true });
 
@@ -90,12 +99,37 @@
     };
   }
 
+  function provaInicial(g) {
+    const e=REG[g], atual=e.sanitize(set.cfgs[g]).mode, i=e.modes.findIndex(m=>m.k===atual);
+    const m=e.modes[i], box=$('#maps'), nome=e.circuito?'prova':'modo';
+    const detalhe=!e.circuito ? 'Leilão' : i===0 ? '3 provas' : Math.round(MD[m.k].dur)+' s';
+    const lugares=e.par?'4, 6 ou 8':e.min+' a '+e.max;
+    const trocar=k=>{
+      X.play('tap');
+      set.cfgs[g]={...set.cfgs[g],mode:k};
+      save(); provaInicial(g); demo();
+    };
+    box.className='escolher-mapa';
+    box.style.setProperty('--tom',e.col);
+    box.innerHTML=`<button aria-label="Anterior">${ic('arrow-left')}</button>
+      <button id="todosMapas" aria-label="Escolher ${nome}, ${m.n}">${ic(m.ic)}
+        <span><b>${m.n}</b><small>${detalhe} · ${lugares} pessoas</small></span>${ic('dots-nine')}
+      </button><button aria-label="Próxima">${ic('arrow-right')}</button>`;
+    box.firstElementChild.onclick=()=>trocar(e.modes[(i+e.modes.length-1)%e.modes.length].k);
+    box.lastElementChild.onclick=()=>trocar(e.modes[(i+1)%e.modes.length].k);
+    $('#todosMapas').onclick=()=>{
+      const pick=modal(`<div class="mapas-topo"><h2>Escolher ${nome}</h2><button class="ib" data-x aria-label="Fechar">${ic('x')}</button></div>
+        <div class="md">${e.modes.map(q=>`<button data-v="${q.k}" aria-pressed="${atual===q.k}" style="--c:${e.col}">${ic(q.ic)}<span><b>${q.n}</b><small>${q.d}</small></span></button>`).join('')}</div>`,{nofocus:1});
+      $$('.md button',pick).forEach(b=>b.onclick=()=>{hide();trocar(b.dataset.v);});
+    };
+  }
+
   function home() {
     screen = 'home'; $('#screen').hidden = true; $('#hud').hidden = true; $('#home').hidden = false; hide(); theme(set.map);
     $('#me').innerHTML = av(set.me) + `<span style="flex:1"><b>${esc(set.me.n || 'Escolha seu nick')}</b><small>${Ch.CH[set.me.t][1]} · toque para personalizar</small></span>` + ic('t-shirt'); $('#me').onclick = () => profile(home); const bK = $('#bRank'); bK.innerHTML = ic('trophy') + 'Ranking'; bK.onclick = () => { X.play('tap'); CONTA.ranking(home); }; getNet().then(n => { bK.hidden = !navigator.onLine || !(n && n.kind === 'ws'); });
     const cats = $('#cats'), list = () => { const L = cat < 0 ? ORDER : filtros[cat][1]; $('#games').classList.toggle('novos', cat === 0 || cat === 1); $('#games').innerHTML = L.map(g => `<button data-g="${g}" aria-pressed="${g === set.game}" style="--c:${REG[g].col}">${ic(REG[g].ic)}<b>${REG[g].n}</b></button>`).join(''); bindG(); }, gn = () => { const e = REG[set.game]; $('#gname').textContent = e.n; $('#gtag').textContent = `${e.tag}. ${e.min === e.max ? e.max : e.min + ' a ' + e.max} jogadores.${stat[set.game] ? ` Você ganhou ${stat[set.game].v} de ${stat[set.game].j}.` : ''}`; };
     const bindG = () => $$('#games button').forEach(b => { b.onclick = () => { X.play('tap'); set.game = b.dataset.g; save(); press($('#games'), b); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); gn(); maps(); demo(); }; if (b.dataset.g === set.game) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
-    const maps = () => { if (set.game === 'party') return mapaInicial(); $('#maps').className = 'maps slim';
+    const maps = () => { if (set.game === 'party') return mapaInicial(); if (REG[set.game].circuito || set.game==='piratas') return provaInicial(set.game); $('#maps').className = 'maps slim';
     $('#maps').innerHTML = Object.entries(M.MAPS).map(([k, m]) => `<button class="${k}" data-m="${k}" aria-pressed="${k === set.map}">${ic({ friburgo: 'mountains', rio: 'sun-horizon', mundo: 'globe-hemisphere-west' }[k])}${k === 'rio' ? 'Rio' : k === 'friburgo' ? 'Friburgo' : 'Mundo'}</button>`).join('');
     $$('#maps button').forEach(b => { b.onclick = () => { X.play('tap'); set.map = b.dataset.m; save(); press($('#maps'), b); theme(set.map); demo(); }; }); }; maps();
     const pickG = g => { set.game = g; save(); list(); gn(); maps(); demo(); }; if (cat >= 0 && !filtros[cat][1].includes(set.game)) cat = -1; cats.innerHTML = `<button data-c="-1" aria-pressed="${cat < 0}">Todos</button>${filtros.map((x, i) => `<button data-c="${i}" aria-pressed="${cat === i}">${x[0]}</button>`).join('')}<button data-c="r">${ic('dice-five')}Surpresa</button>`;
@@ -105,7 +139,7 @@
     $('#bOnline').onclick = () => navigator.onLine === false ? toast('Sem conexão. Você ainda pode jogar com bots ou no mesmo aparelho.', true) : named(online);
     celular.atualizar();
     $('#quad').innerHTML = [['users-three', 'Mesmo aparelho'], ['question', 'Como jogar'], ['gear-six', 'Ajustes'], [set.snd ? 'speaker-high' : 'speaker-slash', set.snd ? 'Som ligado' : 'Sem som']].map(([i, t]) => `<button>${ic(i)}${t}</button>`).join('');
-    const q = $$('#quad button'); q[0].onclick = () => named(() => { const s = new N.LocalSession(set.me, set.game, myCfg()); s.send({ t: 'human' }); begin(s); }); q[1].onclick = () => how(set.game); q[2].onclick = settings; q[3].onclick = () => { set.snd = !set.snd; X.set(set.snd); save(); home2(); }; demo();
+    const q = $$('#quad button'); q[0].onclick = () => named(() => { const s = new N.LocalSession(set.me, set.game, myCfg()); s.send({ t: 'human' }); const e = REG[set.game]; if(e.circuito) for(let i=2;i<e.min;i++) s.send({ t:'bot' }); begin(s); }); q[1].onclick = () => how(set.game); q[2].onclick = settings; q[3].onclick = () => { set.snd = !set.snd; X.set(set.snd); save(); home2(); }; demo();
   }
   function named(f) { if (set.me.n) return f(); profile(ok => { if (ok) f(); else home(); }); }
   // quanto da tela o menu ocupa: embaixo no celular em pé, ao lado no deitado e no computador
@@ -189,7 +223,7 @@
   function quit() { if (ses) { ses.on('state', null); ses.on('status', null); ses.leave(); if (ses.kind === 'online') N.store.set('rm_room', null); else if (R() && R().st !== 'game') N.store.set('rm_save', null); } $('#net').hidden = true; drop(); ses = null; run = 0; queue = []; stage.flush(); stage.mark([]); clearInterval(tbI); home(); }
 
   // ---------- Sala / configuração ----------
-  const R = () => ses && !dm ? ses.R : demoR, EG = () => eng(R().g), isM = () => R().g === 'magnata', tabsOf = r => ['Jogadores', 'Campeonato', ...(r.cup ? [] : ['Jogo']), 'Modo', 'Mapa', 'Regras'].concat(r.g === 'magnata' ? ['Casas', 'Desafios', 'Nomes'] : r.g === 'festa' ? ['Minijogos'] : r.g === 'party' ? ['Minijogos', 'Itens'] : []);
+  const R = () => ses && !dm ? ses.R : demoR, EG = () => eng(R().g), isM = () => R().g === 'magnata', tabsOf = r => ['Jogadores', 'Campeonato', ...(r.cup ? [] : ['Jogo']), 'Modo', ...(REG[r.g].circuito || r.g==='piratas' ? [] : ['Mapa']), 'Regras'].concat(r.g === 'magnata' ? ['Casas', 'Desafios', 'Nomes'] : r.g === 'festa' ? ['Minijogos'] : r.g === 'party' ? ['Minijogos', 'Itens'] : []);
   const FM = { subc: v => v > 90 ? 'nunca' : v + 'ª carga', subs: v => v > 90 ? 'nunca' : v + 'ª sala', autoz: v => v || 'Auto', dif: v => ({ facil: 'Fáceis', medio: 'Médias', dificil: 'Difíceis', mix: 'Mistas' }[v]), mar: v => v + ' por ' + v, m: v => fmt(v).replace(/^0 mil$/, 'nada'), '%': v => v + '%', '%o': v => v ? v + '%' : 'não', x: v => String(v).replace('.', ',') + 'x', xo: v => v ? String(v).replace('.', ',') + 'x' : 'não', n: v => v, no: v => v || 'sem', min: v => v ? v + ' min' : 'sem relógio', dr: v => v === 'a' ? 'Auto' : v === 0 ? 'não' : v, s: v => v ? v + ' s' : 'livre', r: v => v ? (v === 1 ? 'toda rodada' : v + ' rodadas') : 'nunca', dice: v => ({ eq: 'Equilibrado', puro: 'Puro acaso' }[v]), bot: v => ['', 'Fácil', 'Normal', 'Difícil'][v], exit: v => ({ 6: 'só 6', 2: '1 ou 6', 0: 'qualquer' }[v]), inf: v => v || 'sem limite', pa: v => v === 'a' ? 'Auto' : v ? v + '%' : 'não', conta: v => ({ bat: 'Batida', soma: 'Soma' }[v]), rod: v => v === 'a' ? 'Auto' : v + (v > 1 ? ' rodadas' : ' rodada'), moe: v => v + ' moedas', tms: v => ({ duo: 'Pares', metade: 'Dois times' }[v]), brl: v => ({ cah: 'Oficial', role: 'Do Rolê', tudo: 'Os dois' }[v]), rk: v => v === 'a' ? 'Auto' : v === 1 ? 'toda rodada' : v + ' rodadas', turno: v => ({ auto: 'Automático', fila: 'Um por vez', junto: 'Todos juntos' }[v]), auto: v => v || 'Auto', mira: v => ['Sem linha', 'Curta', 'Completa'][v], eq: v => ({ dois: 'Dois times', duo: 'Duplas' }[v]), dado: v => '1 a ' + v, freq: v => ['Nunca', 'Raro', 'Normal', 'Direto'][v], fq: v => v ? (v === 1 ? 'toda rodada' : v + ' rodadas') : 'nunca', ritmo: v => ({ 0.85: 'Calmo', 1: 'Normal', 1.25: 'Frenético' }[v]), prov: v => ({ fab: 'Só da fábrica', tudo: 'Misturar tudo' }[v]), sab: v => ['Nunca', 'Às vezes', 'Sempre'][v] };
   const CH = { quiz: 'Perguntas', reflexo: 'Reflexo', memoria: 'Memória', mira: 'Na mosca', conta: 'Contas', toque: 'Dedo nervoso', ordem: 'Em ordem', cores: 'Cor ou palavra', crono: 'Cinco cravados', intruso: 'Intruso' };
   const cupApi = () => ({
@@ -228,8 +262,12 @@
       cfg({ ...e.DEF, ...preset, ...keep });
     }; });
     $$('[data-sp]', s).forEach(b => { b.onchange = () => { const v = r.cfg.spec.slice(); v[+b.dataset.sp] = b.value; cfg({ spec: v }); }; });
+    $$('[data-provas]',s).forEach(b=>b.onclick=()=>{
+      const mgs=grupoProvas(b.dataset.provas);
+      if (mgs.length) cfg({mgs,raio:0,fq:r.cfg.fq||1});
+    });
     $$('[data-set]', s).forEach(b => { b.onclick = () => { const [k, v] = b.dataset.set.split(':'), a = r.cfg[k]; const n = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; if ((k === 'chs' || k === 'mgs') && !n.length) return toast('Deixe pelo menos um minijogo.'); cfg({ [k]: n }); }; });
-    $$('[data-all]', s).forEach(b => { b.onclick = () => { const [k, c] = b.dataset.all.split(':'), G0 = k === 'its' ? PT.ITS : Object.keys(MD).filter(g => MD[g].cat === c), a = r.cfg[k], on = G0.every(g => a.includes(g)); let n = on ? a.filter(g => !G0.includes(g)) : [...new Set([...a, ...G0])]; if (k === 'mgs' && !n.length) n = [G0[0]]; cfg({ [k]: n }); }; });
+    $$('[data-all]', s).forEach(b => { b.onclick = () => { const [k, c] = b.dataset.all.split(':'), G0 = k === 'its' ? PT.ITS : Object.keys(MD).filter(g => MD[g].cat === c), a = r.cfg[k], on = G0.every(g => a.includes(g)); let n = on ? a.filter(g => !G0.includes(g)) : [...new Set([...a, ...G0])]; if (k === 'mgs' && !n.length) return toast('Deixe pelo menos uma prova.'); cfg({ [k]: n }); }; });
     $$('[data-nm]', s).forEach(b => { b.onchange = () => { const n = { ...r.cfg.names }, v = E.cleanText(b.value, 22); if (v && v !== M.place(r.cfg.map, BD().L.find(t => t.id === +b.dataset.nm))[0]) n[b.dataset.nm] = v; else delete n[b.dataset.nm]; cfg({ names: n }); }; }); if ($('#nr')) $('#nr').onclick = () => cfg({ names: {} });
     if (torneio) root.RMCopaView.bind(r,own,cupApi(),s);
   }
@@ -254,7 +292,12 @@
     const convite = own && !r.cup ? `<button class="btn s torneio-btn" data-tab="Campeonato">${ic('trophy')}Criar campeonato${ic('caret-right')}</button>` : '';
     const mapa = r.g === 'party' ? `<button class="atalho-mapa" data-tab="Mapa">${ic(PMP.MAPS[r.cfg.pm].ic)}
       <span>${PMP.MAPS[r.cfg.pm].n}<small>${PMP.MAPS[r.cfg.pm].X.length} casas · ${resumoParty(r.cfg)}</small></span>${ic('caret-right')}</button>` : '';
-    return convite + (aviso ? `<p class="erro">${esc(aviso)}</p>` : '') + (r.cup ? cupBar(r) : `<button class="gb" data-tab="Jogo" style="--c:${e.col}">${ic(e.ic)}<span><b>${e.n}</b><small>${md.n}</small></span>${own ? '<u>Trocar</u>' : ''}</button>`) + mapa + r.seats.map((q, i) => `<div class="seat">${av(q)}<span class="nm">${esc(q.n)}${q.u ? `<i class="cta1" title="Tem conta">${ic('seal-check')}</i>` : ''}<small>${q.b ? 'Bot ' + FM.bot(r.cfg.bot).toLowerCase() : mine.includes(i) ? (on || i === mine[0] ? 'Você' : 'Neste aparelho') + (on && q.id === r.own ? ', anfitrião' : '') : q.id === r.own ? 'Anfitrião' : 'Na sala'}${r.cup?.nt ? ' · '+esc(r.cup.nomes[q.eq] || '') : ''}${q.w ? ` · ${q.w} ${q.w > 1 ? 'vitórias' : 'vitória'}` : ''}</small></span>${mine.includes(i) ? `<button class="ib" data-act="prof" data-i="${i}" aria-label="Editar">${ic('pencil-simple')}</button>` : ''}${own && !(q.id === r.own && i === r.seats.findIndex(z => z.id === r.own)) ? `<button class="ib" data-act="kick" data-i="${i}" aria-label="Remover">${ic('x')}</button>` : ''}</div>`).join('') + (e.par && r.seats.length % 2 && over_ < 0 ? `<p class="note">${e.n} é jogado em duplas. Com número ímpar, entra mais um bot.</p>` : '') + (over_ > 0 ? `<p class="note">Neste jogo ${e.max === 2 ? 'jogam 2' : 'jogam até ' + e.max}. Os bots saem primeiro; se ainda sobrar gente, ela assiste e entra na próxima.</p>` : '') + (own && r.seats.length < MAX ? `<div class="row"><button class="btn s" data-act="bot">${ic('robot')}Adicionar bot</button>${on ? '' : `<button class="btn s" data-act="human">${ic('user')}Pessoa aqui</button>`}</div>` : '') + (on ? '<claude-share hidden><button class="btn g s" style="width:100%">Compartilhar esta página</button></claude-share>' + (net && net.kind === 'ws' ? `<button class="btn g s" id="inv">${ic('share-network')}Convidar com link</button>` : '') : '') + (on ? (own ? `<div class="opt"><button class="sw" role="switch" data-act="pub" aria-checked="${!!r.pub}"><span>Aparecer em Salas abertas</span><i></i></button></div>` : '') + `<p class="note">${net && net.kind === 'claude' ? 'Quem vai jogar abre esta mesma página, toca em Jogar online e digita o código. A pessoa precisa ter acesso à página, pelo botão Compartilhar.' : 'Mande o link ou o código de 5 letras. Quem cair pode voltar pelo mesmo aparelho; enquanto isso, um bot segura o lugar.'}</p>` : '') + grp(isM() ? 'Justiça' : 'Bots', r.cfg, ['bot']);
+    const sugestao=r.g==='party' && r.seats.length>=2 && !r.cfg.mgs.some(g=>provas.cabe(g,r.seats.length))
+      ? '<button class="btn s" data-tab="Minijogos">Rever provas para '+r.seats.length+' pessoas</button>' : '';
+    const dois=r.cfg.juntos!=null && !r.cup?.nt && r.seats.filter(s=>!s.b).length===2;
+    const regras=e.circuito ? '<p class="note">'+e.circuito.regra+'</p>'+
+      (dois ? field(e.SCHEMA[0][1].find(x=>x.k==='juntos'),r.cfg) : '') : '';
+    return convite + (aviso ? `<p class="erro">${esc(aviso)}</p>` : '') + (r.cup ? cupBar(r) : `<button class="gb" data-tab="Jogo" style="--c:${e.col}">${ic(e.ic)}<span><b>${e.n}</b><small>${md.n}</small></span>${own ? '<u>Trocar</u>' : ''}</button>`) + mapa + sugestao + regras + r.seats.map((q, i) => `<div class="seat">${av(q)}<span class="nm">${esc(q.n)}${q.u ? `<i class="cta1" title="Tem conta">${ic('seal-check')}</i>` : ''}<small>${q.b ? 'Bot ' + FM.bot(r.cfg.bot).toLowerCase() : mine.includes(i) ? (on || i === mine[0] ? 'Você' : 'Neste aparelho') + (on && q.id === r.own ? ', anfitrião' : '') : q.id === r.own ? 'Anfitrião' : 'Na sala'}${r.cup?.nt ? ' · '+esc(r.cup.nomes[q.eq] || '') : ''}${q.w ? ` · ${q.w} ${q.w > 1 ? 'vitórias' : 'vitória'}` : ''}</small></span>${mine.includes(i) ? `<button class="ib" data-act="prof" data-i="${i}" aria-label="Editar">${ic('pencil-simple')}</button>` : ''}${own && !(q.id === r.own && i === r.seats.findIndex(z => z.id === r.own)) ? `<button class="ib" data-act="kick" data-i="${i}" aria-label="Remover">${ic('x')}</button>` : ''}</div>`).join('') + (e.par && r.seats.length % 2 && over_ < 0 ? `<p class="note">${e.n} é jogado em duplas. Com número ímpar, entra mais um bot.</p>` : '') + (over_ > 0 ? `<p class="note">Neste jogo ${e.max === 2 ? 'jogam 2' : 'jogam até ' + e.max}. Os bots saem primeiro; se ainda sobrar gente, ela assiste e entra na próxima.</p>` : '') + (own && r.seats.length < MAX ? `<div class="row"><button class="btn s" data-act="bot">${ic('robot')}Adicionar bot</button>${on ? '' : `<button class="btn s" data-act="human">${ic('user')}Pessoa aqui</button>`}</div>` : '') + (on ? '<claude-share hidden><button class="btn g s" style="width:100%">Compartilhar esta página</button></claude-share>' + (net && net.kind === 'ws' ? `<button class="btn g s" id="inv">${ic('share-network')}Convidar com link</button>` : '') : '') + (on ? (own ? `<div class="opt"><button class="sw" role="switch" data-act="pub" aria-checked="${!!r.pub}"><span>Aparecer em Salas abertas</span><i></i></button></div>` : '') + `<p class="note">${net && net.kind === 'claude' ? 'Quem vai jogar abre esta mesma página, toca em Jogar online e digita o código. A pessoa precisa ter acesso à página, pelo botão Compartilhar.' : 'Mande o link ou o código de 5 letras. Quem cair pode voltar pelo mesmo aparelho; enquanto isso, um bot segura o lugar.'}</p>` : '') + grp(isM() ? 'Justiça' : 'Bots', r.cfg, ['bot']);
   }
   const cupBar = r => r.cup.custom ? root.RMCopaView.resumo(r,ses.isOwner(),cupApi()) : `<div class="cup"><h3>Noite de jogos</h3><div>${r.cup.l.map((g, i) => `<span class="${i < r.cup.i ? 'k' : i === r.cup.i ? 'on' : ''}" style="--c:${REG[g].col}">${ic(REG[g].ic)}${REG[g].n}</span>`).join('')}</div><p>5 pontos para o 1º, 3 para o 2º, 2 para o 3º.</p>${ses.isOwner() ? '<button class="btn s" data-cup="0">Cancelar a noite</button>' : ''}</div>`;
   const tGame = (r, own) => `<div class="gg">${SEC.map(([t, L]) => `<h3>${t}</h3>` + L.map(g => { const e = REG[g]; return `<button data-g="${g}" aria-pressed="${g === r.g && !r.cup}" style="--c:${e.col}">${ic(e.ic)}<b>${e.n}</b><small>${e.tag}</small><em>${e.min === e.max ? e.max : e.min + ' a ' + e.max}</em></button>`; }).join('')).join('')}</div>` + (r.cup ? cupBar(r) : own ? `<h3>Noite de jogos</h3><p class="note">Sorteia vários jogos em sequência, em versão rápida. Cada colocação vale pontos e o placar decide quem leva a noite.</p><div class="row"><button class="btn s" data-cup="3">3 jogos</button><button class="btn s" data-cup="5">5 jogos</button><button class="btn s" data-cup="8">8 jogos</button></div>` : '');
@@ -262,8 +305,40 @@
   const modoPreset = (c, p) => p.pm && !['festa','equipes'].includes(c.mode) ? 'festa' : c.mode;
   const tMode = r => { const e = eng(r.g), x = { dupla: ['times'], elim: ['elimK'], meta: ['goal'], chefe: ['boss'], equipes: ['eq'], corrida: ['vol'], vidas: ['vid'] }[r.cfg.mode]; return `<div class="md" data-k="mode">${e.modes.map(m => `<button data-v="${m.k}" aria-pressed="${m.k === r.cfg.mode}" style="--c:${e.col}">${ic(m.ic)}<span><b>${m.n}</b><small>${m.d}</small></span></button>`).join('')}</div>${r.g === 'magnata' && x ? grp('Modo de jogo', r.cfg, x) : r.g === 'party' && x ? grp('Partida', r.cfg, x) : ''}<h3>Estilo de partida</h3><div class="pre">${Object.entries(e.PRESETS).map(([k, p]) => `<button data-pre="${k}" aria-pressed="${same(r.cfg, p.c)}"><b>${p.n}</b><span>${modoPreset(r.cfg,p.c) !== r.cfg.mode ? 'Troca para Festa completa. ' : ''}${p.d}</span></button>`).join('')}</div>`; };
   const chsList = r => E.GAMES.map(g => `<button class="sw" role="switch" data-set="chs:${g}" aria-checked="${r.cfg.chs.includes(g)}"><span>${CH[g]}<br><span class="note" style="font-weight:500">${G.INFO[g][1]}</span></span><i></i></button>`).join(''), tMini = r => `<p class="note">Desligue os que a turma não gosta.</p>${chsList(r)}`;
-  const same = (c, p) => { if (p.pm && (c.pm !== p.pm || modoPreset(c,p) !== c.mode)) return false; const d = { ...EG().DEF, ...p }; return Object.keys(d).every(k => ['map', 'names', 'bot', 'mode', 'pm', 'mgs', 'its', 'eq', 'vol', 'vid'].includes(k) || JSON.stringify(d[k]) === JSON.stringify(c[k])); };
-  const CT = { todos: 'Todos contra todos', fab: 'Provas da fábrica', times: 'Times', um: 'Um contra todos' }, tPMini = r => `<p class="note">${r.cfg.mgs.length} de ${Object.keys(MD).length} ligados. Desligue os que a turma não gosta.</p>` + Object.keys(CT).map(c => `<div class="row" style="align-items:center"><h3>${CT[c]}</h3><button class="btn s" style="flex:none" data-all="mgs:${c}">${Object.keys(MD).filter(g => MD[g].cat === c).every(g => r.cfg.mgs.includes(g)) ? 'Desligar todos' : 'Ligar todos'}</button></div>` + Object.keys(MD).filter(g => MD[g].cat === c).map(g => `<button class="sw" role="switch" data-set="mgs:${g}" aria-checked="${r.cfg.mgs.includes(g)}">${ic(MD[g].ic)}<span>${MD[g].n}${MD[g].min > 2 ? ` <small class="note">a partir de ${MD[g].min}</small>` : ''}<br><span class="note" style="font-weight:500">${MD[g].d}</span></span><i></i></button>`).join('')).join('') + grp('Minijogos', r.cfg), tItens = r => `<p class="note">O que pode aparecer nas casas de presente e nas lojas.</p><button class="btn s" data-all="its:x">${PT.ITS.every(k => r.cfg.its.includes(k)) ? 'Desligar todos' : 'Ligar todos'}</button>` + PT.ITS.map(k => `<button class="sw" role="switch" data-set="its:${k}" aria-checked="${r.cfg.its.includes(k)}">${ic(PT.IT[k].ic)}<span>${PT.IT[k].n} <small class="note">${PT.IT[k].c} moedas</small><br><span class="note" style="font-weight:500">${PT.IT[k].d}</span></span><i></i></button>`).join('') + grp('Itens e pancada', r.cfg);
+  const same = (c, p) => { if (p.pm && (c.pm !== p.pm || modoPreset(c,p) !== c.mode)) return false; const d = { ...EG().DEF, ...p }; return Object.keys(d).every(k => ['map', 'names', 'bot', 'mode', 'pm', 'mgs', 'its', 'eq', 'vid'].includes(k) || (k==='vol' && EG()===PT) || JSON.stringify(d[k]) === JSON.stringify(c[k])); };
+  const tItens = r => `<p class="note">O que pode aparecer nas casas de presente e nas lojas.</p><button class="btn s" data-all="its:x">${PT.ITS.every(k => r.cfg.its.includes(k)) ? 'Desligar todos' : 'Ligar todos'}</button>` + PT.ITS.map(k => `<button class="sw" role="switch" data-set="its:${k}" aria-checked="${r.cfg.its.includes(k)}">${ic(PT.IT[k].ic)}<span>${PT.IT[k].n} <small class="note">${PT.IT[k].c} moedas</small><br><span class="note" style="font-weight:500">${PT.IT[k].d}</span></span><i></i></button>`).join('') + grp('Itens e pancada', r.cfg);
+  const CT={duplas:'Duplas',times:'Times',um:'Um contra todos',todos:'Todos contra todos',fab:'Provas da fábrica'};
+  const grupoProvas=k=>k==='novas' ? provas.NOVOS.slice() : k==='tudo' ? provas.ORD.slice() :
+    MD[k] ? [k] : provas.ORD.filter(g=>MD[g].cat===k);
+  function tPMini(r) {
+    const {mgs}=r.cfg, n=r.seats.length;
+    const disponiveis=mgs.filter(g=>provas.cabe(g,n)).length;
+    const filtros=[['novas','Só as novas','star'],['tudo','Todas','dice-five'],['duplas','Duplas','handshake'],
+      ['times','Times','flag-banner'],['um','1 contra todos','crown-simple'],['todos','Cada um por si','lightning']];
+    const atalhos=filtros.map(([k,nome,icone])=>{
+      const xs=grupoProvas(k), marcado=xs.length===mgs.length && xs.every(g=>mgs.includes(g));
+      return `<button data-provas="${k}" aria-pressed="${marcado}">${ic(icone)}${nome}</button>`;
+    }).join('');
+    const aviso=n<2 ? 'Adicione participantes para ver as provas disponíveis.' :
+      !disponiveis ? 'A seleção não serve para '+n+' pessoas. Serão usadas três provas individuais. Para duplas, jogue com 4, 6 ou 8 pessoas.' :
+      disponiveis+' de '+mgs.length+' selecionadas servem para '+n+' pessoas. Duplas exigem 4, 6 ou 8.';
+    const grupos=Object.entries(CT).map(([k,nome])=>{
+      const xs=grupoProvas(k).sort((a,b)=>Number(provas.NOVOS.includes(b))-Number(provas.NOVOS.includes(a)));
+      const ativas=xs.filter(g=>mgs.includes(g)).length;
+      return `<div class="provas-titulo"><h3>${nome} · ${ativas}/${xs.length}</h3>
+        <button data-all="mgs:${k}">${ativas===xs.length?'Desligar':'Ligar'} grupo</button></div>`
+        + xs.map(g=>{
+          const d=MD[g], nova=provas.NOVOS.includes(g);
+          const lugares=k==='duplas'?'4, 6 ou 8':(k==='um'?Math.max(3,d.min):d.min)+' a '+d.max;
+          return `<div class="prova-opcao"><button class="sw" role="switch" data-set="mgs:${g}" aria-checked="${mgs.includes(g)}">
+            ${ic(d.ic)}<span>${d.n} ${nova?'<em>Nova</em>':''}<small>${lugares} pessoas · ${Math.round(d.dur)} s</small></span><i></i></button>
+            <div><small>${d.d}</small><button data-provas="${g}" aria-label="Jogar só ${d.n}" aria-pressed="${mgs.length===1 && mgs[0]===g}">Só esta</button></div></div>`;
+        }).join('');
+    }).join('');
+    return `<div class="provas-titulo"><h3>Escolha as provas</h3><b>${mgs.length} / ${provas.ORD.length}</b></div>
+      <div class="provas-filtros">${atalhos}</div><p class="${!disponiveis && n>=2?'erro':'note'}">${aviso}</p>
+      ${grupos}${grp('Minijogos',r.cfg)}`;
+  }
   function escolherTabuleiro(r) {
     const m = PMP.MAPS[r.cfg.pm];
     const duracao = grp('Partida',r.cfg,[duracaoParty(r.cfg)]);

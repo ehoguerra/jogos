@@ -2,7 +2,7 @@
    Roda no navegador de quem criou a sala ou no servidor Node, sem mudança. */
 (function (root) {
   'use strict';
-  const N_ = typeof module !== 'undefined' && module.exports; if (N_) ['./engine.js', './g-race.js', './g-war.js', './g-table.js', './g-party.js', './g-velha.js', './g-bar.js', './g-words.js', './g-pool.js', './f-core.js', './n-core.js', './b-core.js', './p-board.js', './g-cobaia.js', './g-cano.js', './g-truco.js', './g-fala.js', './g-naval.js', './g-disse.js', './g-xadrez.js', './g-bozo.js', './g-pontos.js', './g-quiz.js', './g-boca.js', './g-vinteum.js', './g-giro.js', './g-poquer.js', './g-pife.js', './g-bingo.js', './g-neon.js', './g-mira.js', './g-pane.js', './g-reinos.js', './g-coop.js'].forEach(f => require(f));
+  const N_ = typeof module !== 'undefined' && module.exports; if (N_) ['./engine.js', './g-race.js', './g-war.js', './g-table.js', './g-party.js', './g-velha.js', './g-bar.js', './g-words.js', './g-pool.js', './f-core.js', './n-core.js', './b-core.js', './p-board.js', './g-cobaia.js', './g-cano.js', './g-truco.js', './g-fala.js', './g-naval.js', './g-disse.js', './g-xadrez.js', './g-bozo.js', './g-pontos.js', './g-quiz.js', './g-boca.js', './g-vinteum.js', './g-giro.js', './g-poquer.js', './g-pife.js', './g-bingo.js', './g-neon.js', './g-circuitos.js', './g-mira.js', './g-pane.js', './g-reinos.js', './g-piratas.js', './g-coop.js'].forEach(f => require(f));
   const tabuleiros = (N_ ? require('./p-maps.js') : root.RMPMaps).ORDER;
   const Copa = N_ ? require('./copa.js') : root.RMCopa;
   const REG = (N_ ? require('./core.js') : root.RMCore).REG, cleanText = REG.magnata.cleanText, eng = g => (Object.prototype.hasOwnProperty.call(REG, g) && REG[g]) || REG.magnata;
@@ -105,7 +105,7 @@
     game(g, c) { const R = this.R; this.cfgs[R.g] = R.cfg; const mp = R.cfg.map; R.g = g; R.cfg = eng(g).sanitize({ ...(c || this.cfgs[g] || {}), map: mp }); }
     // noite de jogos: vários jogos seguidos, com pontos pela colocação
     cup(n, l) { const R = this.R, hum = R.seats.filter(s => !s.b).length; let a = Array.isArray(l) ? l.filter(g => typeof g === 'string' && Object.prototype.hasOwnProperty.call(REG, g)) : Object.keys(REG).filter(g => REG[g].max >= Math.min(8, hum) && REG[g].min <= R.seats.length); if (!a.length) a = ['magnata', 'festa']; for (let i = a.length - 1; i > 0; i--) { const j = seed32() % (i + 1);[a[i], a[j]] = [a[j], a[i]]; } const L = []; while (L.length < Math.max(2, Math.min(8, n))) L.push(a[L.length % a.length]); R.cup = { l: L, i: 0 }; R.seats.forEach(s => { s.pt = 0; }); this.cupGame(); }
-    cupGame() { const R = this.R, g = R.cup.l[R.cup.i], fast = { briga: { rod: 1, expl: 10 }, neon: { rod: 1, expl: 10 }, mira: { rod: 1, tempo: 10 }, reinos: { vida: 10, rod: 6 }, pane: { rod: 4, timer: 15 }, magnata: { clock: 8, size: 32 }, ludo: { tk: 2 }, conquista: { rounds: 8 }, damas: { lin: 2, timer: 12, clock: 5 }, festa: { rod: 6 }, velha: { mel: 2, timer: 8 }, velhona: { mel: 1, timer: 15, mode: 'some' }, bar: { cam: R.seats.length > 4 ? 3 : 4 }, cartas: { alvo: 3 }, fdp: { alvo: 3 }, stop: { rod: 3, tempo: 45 }, sinuca: { mode: R.seats.length > 2 ? 'mata' : 'nove', mel: 1, clock: 8 }, roleta: { bol: 5, cam: 2 }, cobaia: { rod: 5, expl: 10 }, cano: { vid: 3 }, botao: {}, truco: { mel: 1 }, ultima: { rod: 1 }, impostor: { rod: 3 }, rabisco: { rod: 1, tempo: 60 }, naval: { tam: R.seats.length > 2 ? 6 : 8 }, xadrez: { mode: 'relampago', clock: 10 }, bozo: { mode: 'rapido' }, pontos: { tam: 4 }, quiz: { rod: 5 }, boca: { rod: 1, tempo: 45 }, vinteum: { rod: 6 }, giro: { rod: 6 }, poquer: { rod: 8 }, pife: { rod: 1 }, bingo: { rod: 1 }, disse: { fol: R.seats.length > 4 ? 4 : 0, td: 60 }, party: { rod: 5, cost: 15, expl: 10, bon: 1, pm: tabuleiros[seed32() % tabuleiros.length] } }[g]; this.game(g, { ...(eng(g).coop ? {tempo:45,mode:'leve'} : fast || {}), bot: R.cfg.bot }); }
+    cupGame() { const R = this.R, g = R.cup.l[R.cup.i], fast = { piratas:{rod:3}, parceria:{rod:3,expl:10},torcida:{rod:3,expl:10},festival:{rod:3,expl:10},chefao:{vol:1,expl:10}, briga: { rod: 1, expl: 10 }, neon: { rod: 1, expl: 10 }, mira: { rod: 1, tempo: 10 }, reinos: { vida: 10, rod: 6 }, pane: { rod: 4, timer: 15 }, magnata: { clock: 8, size: 32 }, ludo: { tk: 2 }, conquista: { rounds: 8 }, damas: { lin: 2, timer: 12, clock: 5 }, festa: { rod: 6 }, velha: { mel: 2, timer: 8 }, velhona: { mel: 1, timer: 15, mode: 'some' }, bar: { cam: R.seats.length > 4 ? 3 : 4 }, cartas: { alvo: 3 }, fdp: { alvo: 3 }, stop: { rod: 3, tempo: 45 }, sinuca: { mode: R.seats.length > 2 ? 'mata' : 'nove', mel: 1, clock: 8 }, roleta: { bol: 5, cam: 2 }, cobaia: { rod: 5, expl: 10 }, cano: { vid: 3 }, botao: {}, truco: { mel: 1 }, ultima: { rod: 1 }, impostor: { rod: 3 }, rabisco: { rod: 1, tempo: 60 }, naval: { tam: R.seats.length > 2 ? 6 : 8 }, xadrez: { mode: 'relampago', clock: 10 }, bozo: { mode: 'rapido' }, pontos: { tam: 4 }, quiz: { rod: 5 }, boca: { rod: 1, tempo: 45 }, vinteum: { rod: 6 }, giro: { rod: 6 }, poquer: { rod: 8 }, pife: { rod: 1 }, bingo: { rod: 1 }, disse: { fol: R.seats.length > 4 ? 4 : 0, td: 60 }, party: { rod: 5, cost: 15, expl: 10, bon: 1, pm: tabuleiros[seed32() % tabuleiros.length] } }[g]; this.game(g, { ...(eng(g).coop ? {tempo:45,mode:'leve'} : fast || {}), bot: R.cfg.bot }); }
     nextCup() {
       const R = this.R, cup = R.cup;
       if (cup.i+1 >= cup.l.length) { R.cup=null; return this.back(); }
@@ -139,9 +139,16 @@
       const a = R.seats;
       a.forEach(s => { s.miss = 0; s.afk = 0; });
       this.S = E.create(this.R.cfg, a, seed32());
-      if (R.cup?.nt && ['briga','neon'].includes(R.g)) {
-        this.S.tm = a.map(s=>s.eq);
-        this.S.ph.m.tm = this.S.tm;
+      const nt=R.cup?.nt;
+      const equipesValidas=nt && (['briga','neon'].includes(R.g) ||
+        (R.g==='torcida' && nt===2 && Math.abs(a.filter(s=>s.eq===0).length*2-a.length)<=1) ||
+        (R.g==='parceria' && nt*2===a.length && R.cup.nomes.every((_,i)=>a.filter(s=>s.eq===i).length===2)));
+      if (equipesValidas) this.S.tm = this.S.ph.m.tm = a.map(s=>s.eq);
+      // Reaproveita todas as vagas do sorteio para manter o tamanho de cada equipe.
+      else if (!nt && ['parceria','torcida'].includes(R.g) && a.filter(s=>!s.b).length===2) {
+        const vagas=this.S.tm.slice(), amigos=[0,R.cfg.juntos ? 0 : 1];
+        for (const t of amigos) vagas.splice(vagas.indexOf(t),1);
+        this.S.tm = this.S.ph.m.tm = a.map(s=>s.b ? vagas.shift() : amigos.shift());
       }
       this.S.mm = a.map((s, i) => s.b ? i : a.findIndex(x => !x.b && x.id === s.id)); this.ck = this.R.cfg.clock * 60000; this.lt = this.now(); this.R.st = 'game'; this.seen = 0; this.busy = this.now() + 600; this.think = {}; this.em = null; this.chR(); this.after();
     }

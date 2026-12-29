@@ -72,9 +72,10 @@
   }
 
   // ---------- Arena ----------
+  const CORES=['#c2410c','#0f766e','#6d28d9','#a16207'];
   class Arena {
     constructor(A, S, m, skin) {
-      this.A = A; this.S = S; this.m = m; this.cols = A.cols(); this.tc = ['boia','carga','molas','borda','orbita','rebote'].includes(m.g) ? ['#c2410c', '#0f766e', '#6d28d9', '#a16207'] : ['#e5562f', '#1f8fe0']; const st = this.st = A.st, d = DEF[m.g], n = S.pl.length; this.w = M.world(m.g, m.sd, n, { tm: m.tm, one: m.one, in: m.in, lv: S.cfg.bot, hard: (S.cfg.ritmo || 1) * (m.sb === 'turbo' ? 1.25 : 1), lead: A.lead() });
+      this.A = A; this.S = S; this.m = m; this.cols = A.cols(); this.tc = M.NOVOS.includes(m.g) || ['boia','carga','molas','borda','orbita','rebote'].includes(m.g) ? CORES : ['#e5562f', '#1f8fe0']; const st = this.st = A.st, d = DEF[m.g], n = S.pl.length; this.w = M.world(m.g, m.sd, n, { tm: m.tm, one: m.one, in: m.in, lv: S.cfg.bot, hard: (S.cfg.ritmo || 1) * (m.sb === 'turbo' ? 1.25 : 1), lead: A.lead() });
       this.old = { tv: st.tv, tvO: st.tvO, skin: st.skin, mode: st.mode, tp: st.topPad, pn: st.panel, bob: st.bob, il: st.inL, ir: st.inR }; st.inL = st.inR = 0; st.world.visible = false; st.spots([]); st.bob = null; st.onRay = null; const g = this.g = new T.Group(); st.scene.add(g); st.skin = PS.SK[skin]; st.setLight(st.light);
       const V = this.V = VIS[m.g](this); const bg = this.bg = new T.Group(); g.add(bg); PS.back(skin, bg, st, V.low || (V.sky ? -9 : -7), V.foz != null); const sc = st.sun.shadow.camera; sc.left = sc.bottom = -10; sc.right = sc.top = 10; sc.updateProjectionMatrix(); this.sc = V.sc || 1;
       this.tk = this.w.P.map((p, i) => { if (!this.w.L.includes(i)) return null; const k = CS * this.sc, t = st.token(A.look(i), this.cols[i], k, 0), rg = add(t, new T.RingGeometry(0.17 * k, 0.215 * k, 26).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: m.tm ? this.tc[m.tm[i]] : this.cols[i], transparent: true, opacity: 0.9, depthWrite: false }), 0, 0.03, 0); t.rg = rg; t.ph = i; if (A.isMine(i)) { t.ar = add(t, new T.ConeGeometry(0.16, 0.3, 4).rotateX(Math.PI), glow('#ffffff'), 0, 1.7, 0); } g.add(t); return t; });
@@ -82,14 +83,36 @@
     }
     top(p) { return 0.25 * p.s; }
     shake(v) { this.shk = Math.max(this.shk, v); }
-    dom() { const { A, w } = this, d = w.def; let b = document.getElementById('mg'); if (b) b.remove(); b = this.box = document.createElement('div'); b.id = 'mg'; document.getElementById('hud').hidden = true; b.innerHTML = `<div class="mh"><div class="ms" style="--n:${w.m > 4 ? 4 : w.m}">${w.L.map(i => `<span data-i="${i}" class="${A.isMine(i) ? 'eu' : ''}" style="--c:${w.tm ? this.tc[w.tm[i]] : this.cols[i]}">${A.av(i)}<b></b></span>`).join('')}</div><div class="mt"><em>${d.n}</em><i></i></div></div><div class="msg"></div><div class="cd"></div>`; document.body.appendChild(b); this.ch = [...b.querySelectorAll('.ms>span')]; this.clk = b.querySelector('.mt i'); if (this.m.sb === 'apagao') { this.apg = document.createElement('div'); this.apg.className = 'apg'; b.prepend(this.apg); } this.msg = b.querySelector('.msg'); this.cd = b.querySelector('.cd'); b.oncontextmenu = e => e.preventDefault(); }
+    dom() { const { A, w } = this, d = w.def; let b = document.getElementById('mg'); if (b) b.remove(); b = this.box = document.createElement('div'); b.id = 'mg';
+      if (M.NOVOS.includes(w.id)) {
+        b.className='circuito-jogo';
+        b.dataset.prova=w.id;
+        b.style.setProperty('--faixas', w.m>4 ? 2 : 1);
+      } document.getElementById('hud').hidden = true; b.innerHTML = `<div class="mh"><div class="ms" style="--n:${w.m > 4 ? 4 : w.m}">${w.L.map(i => `<span data-i="${i}" class="${A.isMine(i) ? 'eu' : ''}" style="--c:${w.tm ? this.tc[w.tm[i]] : this.cols[i]}">${A.av(i)}<b></b></span>`).join('')}</div><div class="mt"><em>${d.n}</em><i></i></div></div><div class="msg"></div><div class="cd"></div>`; document.body.appendChild(b); this.ch = [...b.querySelectorAll('.ms>span')]; this.clk = b.querySelector('.mt i'); if (this.m.sb === 'apagao') { this.apg = document.createElement('div'); this.apg.className = 'apg'; b.prepend(this.apg); } this.msg = b.querySelector('.msg'); this.cd = b.querySelector('.cd'); b.oncontextmenu = e => e.preventDefault(); }
     say(h) { if (this._s !== h) { this._s = h; this.msg.innerHTML = h; } }
     // quem deste aparelho controla nesta rodada (cabem dois na tela, mais os controles ligados)
     players() { const { A, w } = this, L = w.L.filter(i => A.isMine(i)), n = slots(); if (L.length <= n) return L; const o = this.m.sd % L.length; return L.slice(o).concat(L.slice(0, o)).slice(0, n).sort((a, b) => a - b); }
     brief(go) { // instruções; go(): avisa que está pronto
       const { A, w } = this, d = w.def, L = this.pl = this.players(), all = w.L.filter(i => A.isMine(i)), rest = all.filter(i => !L.includes(i)), solo = w.one >= 0, b = (i => solo && d.bO && i !== w.one ? d.bO : d.b)(L[0]), role = i => solo ? (i === w.one ? 'Você contra todos!' : `Todos contra ${A.esc(A.nm(w.one))}`) : w.tm ? `Seu time: ${w.L.filter(q => w.tm[q] === w.tm[i]).map(q => A.esc(A.nm(q))).join(', ')}` : 'Todos contra todos';
-      const c = document.createElement('div'); c.className = 'brf'; c.innerHTML = `<div class="card"><div class="bh">${A.ic(d.ic)}<div><small>${w.m === 2 && this.S.dl ? 'Duelo' : { todos: 'Minijogo', fab: 'Prova da fábrica', times: 'Minijogo de times', um: 'Um contra todos' }[d.cat]}</small><h2>${d.n}</h2></div></div><p>${d.d}</p>${L.length ? `<p class="rl">${role(L[0])}</p><div class="kc">${d.pad ? `<span>${A.ic('arrows-out-cardinal')}Setas</span>` : d.stick === 0 ? '' : `<span>${A.ic('arrows-out-cardinal')}${solo && L[0] === w.one ? 'Mirar' : 'Andar'}</span>`}${b.map((t, e) => t ? `<span><u>${touch() ? A.ic('hand-tap') : e ? 'E' : 'Espaço'}</u>${t}${d.seg ? ' (segure)' : ''}</span>` : '').join('')}</div>${rest.length ? `<p class="note">Neste aparelho cabem ${L.length} por vez. ${rest.map(i => A.esc(A.nm(i))).join(' e ')} ${rest.length > 1 ? 'ficam' : 'fica'} no automático agora e ${rest.length > 1 ? 'jogam' : 'joga'} na próxima.</p>` : ''}<button class="btn p">Pronto</button>` : `<p class="note">${A.mine().length ? 'Nesta você assiste.' : 'Você está assistindo.'}</p>`}<div class="dn"></div></div>`; this.box.appendChild(c); this.bf = c; const k = c.querySelector('.btn'); if (k) k.onclick = () => { A.X.play('ok'); k.disabled = true; k.textContent = 'Esperando os outros'; go(all); };
-      if (L.length) root.RMCelular?.dica?.(c.querySelector('.card'), 'arena', L.length);
+      const c = document.createElement('div'); c.className = 'brf'; c.innerHTML = `<div class="card"><div class="bh">${A.ic(d.ic)}<div><small>${w.m === 2 && this.S.dl ? 'Duelo' : { todos: 'Todos contra todos', fab: 'Prova da fábrica', duplas:'Duplas', times: 'Times', um: 'Um contra todos' }[d.cat]}</small><h2>${d.n}</h2></div></div><p>${d.d}</p>${L.length ? `<p class="rl">${role(L[0])}</p><div class="kc">${d.pad ? `<span>${A.ic('arrows-out-cardinal')}Setas</span>` : d.stick === 0 ? '' : `<span>${A.ic('arrows-out-cardinal')}${w.id==='muralha' ? (L[0]===w.one ? 'Defender' : 'Mirar') : solo && L[0] === w.one ? 'Mirar' : 'Andar'}</span>`}${b.map((t, e) => t ? `<span><u>${touch() ? A.ic('hand-tap') : e ? 'E' : 'Espaço'}</u>${t}${d.seg ? ' (segure)' : ''}</span>` : '').join('')}</div>${rest.length ? `<p class="note">Neste aparelho cabem ${L.length} por vez. ${rest.map(i => A.esc(A.nm(i))).join(' e ')} ${rest.length > 1 ? 'ficam' : 'fica'} no automático agora e ${rest.length > 1 ? 'jogam' : 'joga'} na próxima.</p>` : ''}<button class="btn p">Pronto</button>` : `<p class="note">${A.mine().length ? 'Nesta você assiste.' : 'Você está assistindo.'}</p>`}<div class="dn"></div></div>`; this.box.appendChild(c); this.bf = c; const k = c.querySelector('.btn'); if (k) k.onclick = () => { A.X.play('ok'); k.disabled = true; k.textContent = 'Esperando os outros'; go(all); };
+      if (L.length && M.NOVOS.includes(w.id)) {
+        const nomes=xs=>xs.map(i=>A.esc(A.nm(i))).join(' e ');
+        const papel=i=>{
+          const quem=L.length>1 ? '<b>'+A.esc(A.nm(i))+'</b> · ' : '';
+          if (solo) return quem+(i===w.one?'Você enfrenta a turma!':'Vença '+A.esc(A.nm(w.one))+' com a turma.');
+          if (!w.tm) return 'Cada pessoa joga por si.';
+          const t=w.tm[i], grupo=w.L.filter(j=>w.tm[j]===t);
+          return quem+'<i class="tm t'+t+'">'+'ABCD'[t]+'</i>'+nomes(grupo);
+        };
+        const papelBox=c.querySelector('.rl');
+        papelBox.innerHTML=(L.length===1 || !solo && (!w.tm || w.tm[L[0]]===w.tm[L[1]]) ? [papel(L[0])] : L.map(papel)).join('<br>');
+        if (w.tm) {
+          const faltam=[...new Set(w.L.map(i=>w.tm[i]))].filter(t=>!L.some(i=>w.tm[i]===t));
+          if (faltam.length) papelBox.innerHTML+='<small>'+faltam.map(t=>'<i class="tm t'+t+'">'+'ABCD'[t]+'</i>'+nomes(w.L.filter(i=>w.tm[i]===t))).join(' · ')+'</small>';
+        }
+      }
+      if (L.length && !(M.NOVOS.includes(w.id) && d.stick===0 && !d.pad && L.length===1))
+        root.RMCelular?.dica?.(c.querySelector('.card'), 'arena', L.length);
     }
     ready(h) { if (this.bf) { const { A, w } = this; this.bf.querySelector('.dn').innerHTML = w.L.map(i => `<span class="${i in h.got ? 'k' : ''}">${A.ic('check')}${A.esc(A.nm(i))}</span>`).join(''); } }
     start() { if (this.on) return; this.on = 1; if (this.bf) { this.bf.remove(); this.bf = null; } this.last = performance.now(); this.acc = 0; const L = this.pl || this.players(), { w } = this, d = w.def; this.pl = L; if (L.length) this.ctl = new Ctl(this.box, L.map(i => ({ i, b: w.one >= 0 && d.bO && i !== w.one ? d.bO : d.b })), this); if (w.id === 'saco' && L.length) { this.mt = document.createElement('div'); this.mt.className = 'met'; this.mt.innerHTML = L.map(i => `<div style="--c:${this.cols[i]}"><i></i></div>`).join(''); this.box.appendChild(this.mt); } if (this.V.ui && L.length) { this.ui = document.createElement('div'); this.ui.className = 'uis' + (touch() ? ' tc' : '') + (L.length > 1 ? ' n2' : '') + (d.pad ? ' pd' : ''); this.ui.innerHTML = L.map(i => `<div style="--c:${this.cols[i]}"></div>`).join(''); this.box.appendChild(this.ui); } this.aim(); }
@@ -132,8 +155,23 @@
         const lado = this.pl.length > 1 ? Math.max(132, Math.min(this.st.w * .26, 176)) : 132;
         this.st.inL = this.st.inR = this.st.w > this.st.h ? Math.min(lado, this.st.w * .28) : 0;
       }
+      if (this.box.classList.contains('circuito-jogo')) {
+        const lateral=this.ctl?.tc && innerWidth>innerHeight;
+        const margem=this.w.def.pad?166:this.w.def.stick===0?108:125;
+        this.st.inL=this.st.inR=lateral?Math.min(margem,innerWidth*.25):0;
+      }
       const { st, V, w } = this, c = V.cam, por = innerWidth < innerHeight, q = por && V.por || {}, W = q.w || c.w, me = w.L.filter(i => this.A.isMine(i) && w.P[i].al), F = me.length ? me : up(w), t = (q.t || c.t || [0, 0, 0]).slice(); if (V.foz != null) { const zs = F.map(i => w.P[i].z), z = me.length ? Math.max(...zs) * 0.5 + Math.min(...zs) * 0.5 : Math.min(...zs, 0); this.cz = this.cz == null || now ? z : this.cz + (z - this.cz) * 0.14; t[2] = this.cz + V.foz; this.bg.position.z = this.cz * 0.86; } if (V.foy) { const y = F.length ? F.reduce((a, i) => a + w.P[i].y, 0) / F.length : this.cy || 0; this.cy = this.cy == null || now ? y : this.cy + (y - this.cy) * 0.1; t[1] = this.cy + 1.6; } let wd = W;
-      if (V.fol && por && w.t > -1.5) { const b = V.ball && V.ball(), xs = me.map(i => w.P[i].x), vs = me.length > 1, p = me.length === 1 ? w.P[me[0]] : null, f = V.fol, sp = vs ? Math.max(W, Math.min(c.w, Math.max(...xs) - Math.min(...xs) + 2.6)) : 0, fx = vs ? cl((Math.max(...xs) + Math.min(...xs)) / 2, (sp - c.w) / 2, (c.w - sp) / 2) / f : p ? (b ? p.x * 0.35 + b.x * 0.65 : p.x) : b ? b.x : 0, fz = p ? p.z : 0; this.fx0 = (this.fx0 || 0) + (fx * f - (this.fx0 || 0)) * 0.08; this.fz0 = (this.fz0 || 0) + (fz * f * 0.7 - (this.fz0 || 0)) * 0.08; t[0] += this.fx0; t[2] += this.fz0; if (p && V.fol < 0.7) wd = W * 0.8; if (vs) { this.wd0 = this.wd0 ? this.wd0 + (sp - this.wd0) * 0.08 : sp; wd = this.wd0; } } if (this.shk > 0.005) { t[0] += (Math.random() - 0.5) * this.shk; t[1] += (Math.random() - 0.5) * this.shk; this.shk *= 0.88; } st.tv = { t, az: 0, pit: c.pit || 0.9, w: wd, d: c.d, h: c.h || 1.5, up: 1 }; st.tvO = null; st.u.az = st.u.pit = 0; st.u.z = 1; const cb = this.ctl && this.ctl.tc; st.topPad = innerWidth < 900 ? (w.m > 4 ? 104 : 66) : 60; st.panel = this.bf ? Math.min(innerHeight * 0.42, 330) : cb && por ? (w.def.pad ? 330 : this.pl.length > 1 ? 250 : 196) : por ? 40 : 0; if (now) { st.aim(true); st.panelNow = st.panel; } }
+      if (V.fol && por && w.t > -1.5) { const b = V.ball && V.ball(), xs = me.map(i => w.P[i].x), vs = me.length > 1, p = me.length === 1 ? w.P[me[0]] : null, f = V.fol, sp = vs ? Math.max(W, Math.min(c.w, Math.max(...xs) - Math.min(...xs) + 2.6)) : 0, fx = vs ? cl((Math.max(...xs) + Math.min(...xs)) / 2, (sp - c.w) / 2, (c.w - sp) / 2) / f : p ? (b ? p.x * 0.35 + b.x * 0.65 : p.x) : b ? b.x : 0, fz = p ? p.z : 0; this.fx0 = (this.fx0 || 0) + (fx * f - (this.fx0 || 0)) * 0.08; this.fz0 = (this.fz0 || 0) + (fz * f * 0.7 - (this.fz0 || 0)) * 0.08; t[0] += this.fx0; t[2] += this.fz0; if (p && V.fol < 0.7) wd = W * 0.8; if (vs) { this.wd0 = this.wd0 ? this.wd0 + (sp - this.wd0) * 0.08 : sp; wd = this.wd0; } } if (this.shk > 0.005) { t[0] += (Math.random() - 0.5) * this.shk; t[1] += (Math.random() - 0.5) * this.shk; this.shk *= 0.88; } st.tv = { t, az: 0, pit: c.pit || 0.9, w: wd, d: c.d, h: c.h || 1.5, up: 1 }; st.tvO = null; st.u.az = st.u.pit = 0; st.u.z = 1; const cb = this.ctl && this.ctl.tc; st.topPad = innerWidth < 900 ? (w.m > 4 ? 104 : 66) : 60; st.panel = this.bf ? Math.min(innerHeight * 0.42, 330) : cb && por ? (w.def.pad ? 330 : this.pl.length > 1 ? 250 : 196) : por ? 40 : 0;
+      if (this.box.classList.contains('circuito-jogo') && !this.bf) {
+        if (!this.margem || this.largura!==innerWidth || this.altura!==innerHeight) {
+          this.largura=innerWidth;
+          this.altura=innerHeight;
+          this.margem=(this.box.querySelector('.mh')?.getBoundingClientRect().bottom||44)+8;
+        }
+        st.topPad=this.margem;
+        if (cb && por) st.panel=w.def.pad ? (this.pl.length>1 ? 244 : 263) : w.id==='remo' ? 211 : w.def.stick===0 ? 152 : 173;
+      }
+      if (now) { st.aim(true); st.panelNow = st.panel; } }
     hud() {
       const { w } = this;
       if (w.K.preso && this.ctl?.tc) this.ctl.P.forEach(({i},k)=>{
@@ -151,5 +189,5 @@
     close() { const { st, old } = this; st.inL = old.il; st.inR = old.ir; clearInterval(this.iv); this.A.onRt(null); if (this.ctl) this.ctl.free(); this.box.remove(); document.getElementById('hud').hidden = false; st.ticks = st.ticks.filter(f => f !== this.f); st.scene.remove(this.g); this.g.traverse(o => { if (o.userData.keep) return; if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== MAT() && o.material.map) o.material.map.dispose(); }); st.world.visible = true; st.tv = old.tv; st.tvO = old.tvO; st.skin = old.skin; st.setLight(st.light); st.topPad = old.tp; st.panel = old.pn; const e = 21, sc = st.sun.shadow.camera; sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.updateProjectionMatrix(); st.aim(true); st.panelNow = st.panel; st.shadow(); this.dead = 1; }
   }
   const up = M.up;
-  root.RMArena = { Arena, VIS, slots, touch, K: { inst, add, kit, ring, plat, disc, goal, trophy, glow, PAL } }; // K: usado por f-arena.js
+  root.RMArena = { Arena, CORES, VIS, slots, touch, K: { inst, add, kit, ring, plat, disc, goal, trophy, glow, PAL } }; // K: usado por f-arena.js
 })(self);

@@ -12,7 +12,7 @@ function sala(g, cfg) {
   return host;
 }
 
-for (const id of ['neon', 'mira', 'pane', 'reinos']) {
+for (const id of ['neon', 'mira', 'pane', 'reinos', 'piratas']) {
   const E = REG[id];
   test(E.n + ' termina em todos os modos com bots e por tempo esgotado', () => {
     for (const { k: mode } of E.modes) for (const n of new Set([E.min, E.max])) for (const auto of [false, true]) {
@@ -32,7 +32,7 @@ for (const id of ['neon', 'mira', 'pane', 'reinos']) {
 }
 
 test('A sala preserva os segredos por jogador e ao restaurar a partida', () => {
-  for (const id of ['reinos', 'pane']) {
+  for (const id of ['reinos', 'pane', 'piratas']) {
     const h = sala(id), E = h.E;
     const acao = E.bot(h.S, 0, 2);
     assert.ok(E.act(h.S, 0, acao));

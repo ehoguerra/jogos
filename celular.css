@@ -249,3 +249,96 @@
   .mapinha{height:53px}
   .lista-mapas button>span:last-child{padding-block:5px}
 }
+
+/* Circuitos. Os mesmos controles valem na partida avulsa e no tabuleiro. */
+.circuito-jogo .brf .rl{display:block;font-size:14px;margin:0}
+.circuito-jogo .brf .rl small{display:block;color:var(--mut);margin-top:4px;font-size:13px}
+.circuito-jogo .mh{right:58px}
+.circuito-jogo .ctl.tapo .cb{height:72px;font-size:21px}
+.circuito-jogo .ctl.tapo .cbs{bottom:27px}
+.circuito-jogo .placa-relampago{padding:6px 10px;border-radius:13px;
+  font:17px/1.08 var(--d);color:white;border-bottom:4px solid var(--c)}
+@media(orientation:portrait){
+  .circuito-jogo[data-prova=fatia] .uis.tc,.circuito-jogo[data-prova=pouso] .uis.tc{padding:0 5px 107px}
+  .circuito-jogo[data-prova=perolas] .uis.tc{padding:0 5px 144px}
+  .circuito-jogo[data-prova=fatia] .uis.tc,.circuito-jogo[data-prova=pouso] .uis.tc,.circuito-jogo[data-prova=perolas] .uis.tc{align-items:flex-end;justify-content:space-around}
+  .circuito-jogo .ctl .joy i{width:103px;height:103px;left:20px;bottom:25px}
+  .circuito-jogo .ctl .joy b{width:51px;height:51px;left:46px;bottom:51px}
+  .circuito-jogo .n2 .cp+.cp .joy i{left:auto;right:20px}
+  .circuito-jogo .n2 .cp+.cp .joy b{left:auto;right:46px}
+}
+@media(orientation:landscape){
+  .circuito-jogo .ctl.tapo .cbs,.circuito-jogo .ctl.tapo .cp+.cp .cbs{left:auto;right:10px;bottom:27px}
+  .circuito-jogo .ctl.tapo.n2 .cp:first-child .cbs{left:10px;right:auto}
+  .circuito-jogo .ctl.tapo .cb{width:clamp(92px,17vw,132px);height:74px;font-size:18px}
+  .circuito-jogo .placa-relampago{font-size:14px;padding:5px 7px}
+  .circuito-jogo[data-prova=fatia] .uis.tc,.circuito-jogo[data-prova=pouso] .uis.tc,.circuito-jogo[data-prova=perolas] .uis.tc{padding:0 8px 109px;align-items:flex-end;justify-content:flex-end}
+  .circuito-jogo[data-prova=fatia] .uis.tc.n2,.circuito-jogo[data-prova=pouso] .uis.tc.n2,.circuito-jogo[data-prova=perolas] .uis.tc.n2{justify-content:space-between}
+  .circuito-jogo[data-prova=perolas] .uis.tc{padding-bottom:151px;justify-content:flex-start}
+  .circuito-jogo .ctl .joy i{width:100px;height:100px;left:12px;bottom:26px}
+  .circuito-jogo .ctl .joy b{width:50px;height:50px;left:37px;bottom:51px}
+  .circuito-jogo .n2 .cp+.cp .joy i{left:auto;right:12px}
+  .circuito-jogo .n2 .cp+.cp .joy b{left:auto;right:37px}
+}
+@media(max-width:540px) and (orientation:portrait){
+  .circuito-jogo .ms .av{width:19px;height:19px}
+  .circuito-jogo .ms>span{justify-content:center;padding-inline:1px}
+}
+
+/* Seleção rápida de provas do Rolê Party */
+.provas-titulo,.prova-opcao>div{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.provas-titulo h3{font-size:21px}
+.provas-titulo b{white-space:nowrap;color:var(--mut)}
+.provas-filtros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.provas-filtros button,.provas-titulo button,.prova-opcao [data-provas]{
+  display:flex;gap:7px;align-items:center;justify-content:center;min-height:45px;
+  border-radius:13px;font:16px/1.06 var(--d);padding:6px 9px;background:var(--soft)
+}
+.provas-filtros button[aria-pressed=true],.prova-opcao [data-provas][aria-pressed=true]{background:var(--ink);color:white}
+.provas-filtros button:first-child:not([aria-pressed=true]),.prova-opcao em{background:#ffe99a;color:#744200}
+.provas-titulo button,.prova-opcao [data-provas]{font-size:15px;flex:none}
+.prova-opcao{padding:8px 11px 10px;background:#f7f4f6;border-radius:16px;display:grid;gap:5px}
+.prova-opcao .sw{gap:7px;font:18px/1.12 var(--d)}
+.prova-opcao .sw small,.prova-opcao div small{font:700 14px/1.22 'Nunito Sans',sans-serif}
+.prova-opcao .sw small{display:block;color:var(--mut);margin-top:2px}
+.prova-opcao [data-provas]{background:#fff;box-shadow:0 2px 0 var(--line)}
+.prova-opcao .sw svg{color:#156449;width:28px;height:28px}
+.prova-opcao em{display:inline-block;font:13px/1 var(--d);padding:3px 6px;border-radius:6px}
+@media(max-width:520px){
+  .provas-filtros button{flex-direction:column;gap:3px;font-size:15px;padding:6px 3px}
+  .provas-titulo h3{font-size:19px}
+}
+
+/* Baú Pirata */
+.bau{--mar:#07685e;display:grid;gap:8px}
+.bau.mare{--mar:#7035a9}
+.bau p{font-size:15px;line-height:1.2;font-weight:700}
+.bau p b{color:var(--mar);font-weight:900}
+.bau-mao{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding-bottom:4px}
+.bau-mao button{
+  min-height:56px;border-radius:10px;background:var(--mar);font:29px/1 var(--d);color:white;
+  border:2px solid var(--mar);box-shadow:inset 0 0 0 1px #ffea9b,0 3px 0 #241d3d;touch-action:manipulation
+}
+.bau-mao button:active{transform:translateY(3px)}
+.bau-mao button:disabled{box-shadow:none;background:var(--soft);color:var(--mut);border-color:transparent;text-decoration:line-through}
+.bau-placar .ganhou{color:#087148;background:#c5f9dc}
+.bau-placar .repetido{color:var(--mut)}
+.bau-placar .repetido em{text-decoration:line-through;color:#b3283c}
+@media(max-width:355px){.bau-mao{gap:3px}}
+@media(orientation:landscape) and (max-height:520px){
+  .bau-mao{grid-template-columns:repeat(3,1fr)}
+  .bau-mao button{min-height:44px}
+  .bau-placar .rk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.bau-placar .rk div{grid-template-columns:24px 32px minmax(0,1fr) auto;gap:6px;padding:4px 8px}
+.bau-placar .rk .av{width:31px;height:31px}
+.bau-placar .rk b,.bau-placar .rk span{font-size:16px}
+.bau-placar .rk div.repetido{background:var(--soft)}
+.bau-placar .rk div.ganhou{background:#c5f9dc}
+@media(max-height:520px){
+  .card.bau-placar{padding:13px;gap:6px;width:min(94vw,590px)}
+  .bau-placar h2{font-size:22px}
+  .bau-placar .rk{gap:4px}
+  .bau-placar .rk div{padding:3px 5px;gap:4px}
+  .bau-placar .rk span{font-size:14px}
+}

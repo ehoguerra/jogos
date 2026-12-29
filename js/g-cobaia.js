@@ -4,7 +4,7 @@
   'use strict';
   const N_ = typeof module !== 'undefined' && module.exports, C = N_ ? require('./core.js') : root.RMCore, M = N_ ? require('./f-core.js') : root.RMMini, { define, ri, rnd, pick, shuffle, ev, alive, win, teams, COMMON } = C;
   const SAB = { turbo: ['Turbo', 'Tudo 25% mais rápido.', 'lightning'], apagao: ['Apagão', 'Luz só em volta de você.', 'moon'], espelho: ['Espelho', 'A alavanca funciona ao contrário.', 'arrows-left-right'] }, SK = Object.keys(SAB), PAY = n => n < 3 ? [10, 4] : n < 4 ? [10, 6, 3] : [10, 7, 5, 4, 3, 2, 1, 0];
-  const serve = (S, g) => { const d = M.DEF[g], n = alive(S).length; return n >= d.min && d.cat !== 'times' && !(d.cat === 'um' && (n < 3 || S.cfg.mode === 'vidas')); };
+  const serve = (S, g) => { const d = M.DEF[g], n = alive(S).length; return n >= d.min && d.cat !== 'times' && d.cat !== 'duplas' && !(d.cat === 'um' && (n < 3 || S.cfg.mode === 'vidas')); };
   const deck = S => (S.cfg.prov === 'tudo' ? M.ORD : M.FAB).filter(g => serve(S, g)), alav = g => { const d = M.DEF[g]; return d.stick !== 0 && !d.pad; }; // espelho só faz sentido com alavanca
   function tira(S, k) { const L = deck(S), out = []; let B = (S.H.mb || []).filter(g => L.includes(g)); for (let i = 0; i < k; i++) { if (!B.length) B = shuffle(S, L.filter(g => !out.includes(g) && (g !== S.lg || L.length < 2))); if (!B.length) break; out.push(B.pop()); } S.H.mb = B; return out; }
   function rodada(S) { ev(S, 'rodada', S.round, S.R); if (S.cfg.mode === 'vinganca' && S.lp >= 0 && !S.pl[S.lp].out) { S.turn = S.lp; S.ph = { k: 'esc', o: tira(S, 3), lim: 20 }; ev(S, 'esc', S.lp); return; } const g = tira(S, 1)[0], f = [0, 0.3, 1][S.cfg.sab], L = SK.filter(s => s !== 'espelho' || alav(g)); mini(S, g, S.round > 1 && rnd(S) < f ? pick(S, L) : ''); }

@@ -111,7 +111,7 @@
   for (const evento of ['online','offline','pageshow']) escutar(root, evento, atualizar);
 
   // Dicas só em telas de toque, antes da ação. Não bloqueiam a partida nem travam a orientação.
-  const paisagem = new Set(['arena','neon','briga','cobaia','mira','sinuca']);
+  const paisagem = new Set(['arena','parceria','torcida','neon','briga','cobaia','mira','sinuca']);
   const retrato = new Set(['xadrez','naval','quatro','damas','velhona','pontos','reinos','bingo','ludo']);
   const ignoradas = new Set();
   function dicas() {

@@ -156,7 +156,7 @@
     if (r.seats.length > max) error = `A sala tem ${r.seats.length} jogadores. Troque as etapas marcadas ou reduza a sala para ${max} pessoas.`;
     else if (min > max) error = `Você precisa de ${min} jogadores, mas há etapas para até ${max}. Troque as etapas marcadas ou reduza o número de equipes.`;
     else if (r.seats.length < min) hint = `Pode salvar agora. Antes de começar, complete a sala com pelo menos ${min} jogadores.`;
-    else if (par && r.seats.length % 2) hint = 'O Truco precisa de um número par de jogadores. Ajuste a sala antes de começar.';
+    else if (par && r.seats.length % 2) hint = 'Uma etapa exige um número par de jogadores. Ajuste a sala antes de começar.';
     else if (d.nt > new Set(d.teams.values()).size) hint = 'Há equipes sem jogadores. Distribua os participantes ou convide mais gente antes de começar.';
     return { min, max, error, hint };
   }

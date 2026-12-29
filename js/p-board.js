@@ -2,8 +2,7 @@
    O resultado de cada minijogo chega pronto do líder da sala; o resto é decidido aqui. */
 (function (root) {
   'use strict';
-  if (typeof module !== 'undefined' && module.exports) require('./b-core.js');
-  const N_ = typeof module !== 'undefined' && module.exports, C = N_ ? require('./core.js') : root.RMCore, PM = N_ ? require('./p-maps.js') : root.RMPMaps, MG = N_ ? require('./p-core.js') : root.RMMini, QM = N_ ? require('./maps.js') : root.RMMaps;
+  const N_ = typeof module !== 'undefined' && module.exports, C = N_ ? require('./core.js') : root.RMCore, PM = N_ ? require('./p-maps.js') : root.RMPMaps, MG = N_ ? require('./circuitos.js') : root.RMMini, QM = N_ ? require('./maps.js') : root.RMMaps;
   const { define, ri, rnd, pick, shuffle, ev, alive, win, die, teams, COMMON } = C;
   // c preço · w arma · tg alvo: 'um' qualquer, 'perto' por perto · v valor para o bot
   const IT = {
@@ -308,18 +307,50 @@
   function endBoard(S) { const f = S.cfg.mode === 'pancada' && S.cfg.fq === 1 ? 2 : S.cfg.fq; if (f && S.round % f === 0) return vote(S); S.od = rankOf(S).reverse(); nextRound(S); }
 
   // ---------- minijogos ----------
-  const fits = (S, g, n) => { const d = MG.DEF[g]; if (n < d.min) return false; if (d.cat === 'times') return n >= 4 && n % 2 === 0 || (n === 2 && d.min < 4) || n >= 5; return d.cat !== 'um' || n >= 3; };
+  const fits = (S,g,n) => MG.cabe(g,n);
   const duelGames = S => S.cfg.mgs.filter(g => MG.DEF[g].duel && fits(S, g, 2)), deck = S => { const n = alive(S).length, L = S.cfg.mgs.filter(g => fits(S, g, n)); return L.length ? L : ['moedas', 'sumo', 'gelo']; };
   function pickGame(S, k = 1) { const L = deck(S); let B = (S.H.mb || []).filter(g => L.includes(g)); const out = []; for (let i = 0; i < k; i++) { if (!B.length) B = shuffle(S, L.filter(g => !out.includes(g) && (g !== S.lg || L.length < 2))); if (!B.length) break; out.push(B.pop()); } S.H.mb = B; return out; }
   const pickDuel = S => { const L = duelGames(S); return pick(S, L.length > 1 ? L.filter(g => g !== S.lg) : L); };
   function vote(S) { if (S.cfg.raio && rnd(S) < 0.34) return tap(S); if (S.cfg.voto || S.cfg.mode === 'copa') { const o = pickGame(S, 3); if (o.length > 1) { S.ph = { k: 'voto', sim: 1, got: {}, o, lim: 12 }; ev(S, 'voto'); return; } return mini(S, { g: o[0] }); } mini(S, { g: pickGame(S)[0] }); }
-  function mini(S, m) { const d = MG.DEF[m.g], A = m.in || alive(S), n = A.length; if (!S.dl) S.lg = m.g; m.sd = 1 + ri(S, 999999); m.in = A; if (d.cat === 'times' && n > 2) { let t; if (S.tm && !m.d && new Set(S.tm).size === 2 && Math.abs(S.tm.filter(x => x).length * 2 - S.tm.length) < 2) t = S.tm.slice(); else { const o = shuffle(S, A.slice()); t = S.pl.map(() => 0); o.forEach((p, i) => { t[p] = i % 2; }); } m.tm = t; } if (d.cat === 'um') { let B = (S.H.ob || []).filter(p => A.includes(p)); if (!B.length) B = shuffle(S, A.slice()); m.one = B.pop(); S.H.ob = B; } S.ph = { k: 'br', sim: 1, got: {}, m, lim: S.cfg.expl || 0 }; ev(S, 'br', m.g); }
+  function mini(S, m) {
+    const d = MG.DEF[m.g], A = m.in || alive(S), n = A.length;
+    if (!S.dl) S.lg = m.g;
+    m.sd = 1 + ri(S, 999999);
+    m.in = A;
+    if (d.cat === 'duplas') {
+      // Reaproveita pares do tabuleiro. Nas outras modalidades sorteia só entre os ativos.
+      const pares = S.tm && A.every(i=>A.filter(j=>S.tm[j]===S.tm[i]).length===2);
+      if (pares) m.tm=S.tm.slice();
+      else {
+        m.tm=S.pl.map(()=>-1);
+        shuffle(S,A.slice()).forEach((p,i)=>m.tm[p]=i% (n/2));
+      }
+    }
+    if (d.cat === 'times' && n>2) {
+      if (S.tm && !m.d && new Set(S.tm).size===2 && Math.abs(S.tm.filter(x=>x).length*2-S.tm.length)<2) m.tm=S.tm.slice();
+      else {
+        m.tm=S.pl.map(()=>0);
+        shuffle(S,A.slice()).forEach((p,i)=>m.tm[p]=i%2);
+      }
+    }
+    if (d.cat === 'um') {
+      let B = (S.H.ob || []).filter(p => A.includes(p));
+      if (!B.length) B = shuffle(S, A.slice());
+      m.one = B.pop(); S.H.ob = B;
+    }
+    S.ph = { k: 'br', sim: 1, got: {}, m, lim: S.cfg.expl || 0 };
+    ev(S, 'br', m.g);
+  }
   function play(S) { const m = S.ph.m; S.ph = { k: 'mg', rt: 1, m, lim: MG.DEF[m.g].dur + 16 }; ev(S, 'mg', m.g); }
   const PAY = n => n < 3 ? [10, 3] : n < 4 ? [10, 6, 3] : [10, 7, 5, 4, 3, 2, 1, 1];
   function result(S, s) {
-    const m = S.ph.m, d = MG.DEF[m.g], A = m.in, sc = p => { const v = +s[p]; return isFinite(v) ? Math.max(-1, Math.min(1e6, v)) : 0; }, r = A.slice().sort((a, b) => sc(b) - sc(a)); const pl = {}; r.forEach((p, i) => { pl[p] = i && sc(r[i - 1]) === sc(p) ? pl[r[i - 1]] : i; });
+    const m = S.ph.m, d = MG.DEF[m.g], A = m.in, pares=d.cat==='duplas';
+    const nota = p => Number.isFinite(+s[p]) ? Math.max(-1, Math.min(1e6, +s[p])) : 0;
+    const notas = A.map(p=>pares ? A.filter(i=>m.tm[p]===m.tm[i]).reduce((v,i)=>v+nota(i),0)/2 : nota(p));
+    const sc = p => notas[A.indexOf(p)], r=A.slice().sort((a,b)=>sc(b)-sc(a)), pl={};
+    r.forEach((p,i)=>{ pl[p]=i && sc(r[i-1])===sc(p) ? pl[r[i-1]] : pares ? i/2 : i; });
     if (S.dl) { const [a, b, v] = S.dl; S.dl = null; const w = pl[a] === pl[b] ? -1 : pl[a] < pl[b] ? a : b, l = w === a ? b : a; if (w >= 0) { const x = -give(S, l, -v); S.pl[w].co += x; S.pl[w].mg++; } ev(S, 'dlr', w, l, v); return settle(S); }
-    const P = PAY(A.length), grp = d.cat === 'times' || d.cat === 'um', out = r.map(p => { const top = sc(p) === sc(r[0]); let v = grp ? (sc(r[0]) === 500 ? 5 : top || sc(p) >= 900 ? (p === m.one ? 12 : 8) : 2) : P[pl[p]]; if (S.cfg.mode === 'copa' && S.round >= S.R - 1 && S.R > 3) v *= 2; return [p, Math.round(sc(p)), v, pl[p]]; }); out.forEach(([p, , v, k]) => { S.pl[p].co += v; if (k === 0) S.pl[p].mg++; if (S.cfg.mode === 'corrida') S.pl[p].bn = Math.max(0, 3 - k); }); const lp = r[r.length - 1]; ev(S, 'mgr', m.g, out); if (board(S) && r.length > 2 && !grp) { const x = draw(S, lp); if (x) ev(S, 'caem', [[lp, 'i', x]]); } S.od = r.concat(alive(S).filter(p => !r.includes(p)));
+    const P = PAY(pares ? A.length/2 : A.length), grp = d.cat === 'times' || d.cat === 'um', out = r.map(p => { const top = sc(p) === sc(r[0]); let v = grp ? (sc(r[0]) === 500 ? 5 : top || sc(p) >= 900 ? (p === m.one ? 12 : 8) : 2) : pares && sc(r[0])===sc(r[r.length-1]) ? 5 : P[pl[p]]; if (S.cfg.mode === 'copa' && S.round >= S.R - 1 && S.R > 3) v *= 2; return [p, Math.round(sc(p)), v, pl[p]]; }); out.forEach(([p, , v, k]) => { S.pl[p].co += v; if (k === 0) S.pl[p].mg++; if (S.cfg.mode === 'corrida') S.pl[p].bn = Math.max(0, 3 - k); }); const lp = r[r.length - 1]; ev(S, 'mgr', m.g, out); if (board(S) && r.length > 2 && !grp && !pares) { const x = draw(S, lp); if (x) ev(S, 'caem', [[lp, 'i', x]]); } S.od = r.concat(alive(S).filter(p => !r.includes(p)));
     if (S.cfg.mode === 'vidas') { const lo = sc(r[r.length - 1]); if (lo < sc(r[0])) { const L = r.filter(p => sc(p) === lo); L.forEach(p => { S.pl[p].hp--; }); ev(S, 'vida', L); if (alive(S).every(p => S.pl[p].hp <= 0)) L.forEach(p => { S.pl[p].hp = 1; }); else L.forEach(p => { if (S.pl[p].hp <= 0) { S.pl[p].out = 1; S.pl[p].ot = S.round; ev(S, 'fora', p); } }); } if (alive(S).length < 2) return finish(S); } nextRound(S);
   }
   // relâmpago: os minijogos de toque dos outros jogos da sala

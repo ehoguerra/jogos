@@ -56,7 +56,7 @@
     const {min,max,par} = limites(cup), n=r.seats.length;
     if (n<min) return 'Adicione mais '+(min-n)+(min-n===1?' jogador':' jogadores')+' para começar.';
     if (n>max) return 'Uma das etapas aceita até '+max+' jogadores. Ajuste os lugares ou as etapas.';
-    if (par && n%2) return 'O truco precisa de um número par de jogadores.';
+    if (par && n%2) return 'Uma das etapas exige um número par de jogadores.';
     if (cup.nomes.some((_,i)=>!r.seats.some(s=>s.eq===i))) return 'Distribua os jogadores entre todos os times.';
     return '';
   }

@@ -173,8 +173,9 @@
   AR.VIS.rebote = AR.VIS.orbita = AR.VIS.borda = pista;
 
   // O mesmo painel de disputa atende às duas séries de arenas.
-  const serie = (A,briga) => {
-    const fundo = id => ({boia:'orla', carga:'vulcao', molas:'espaco'})[id] || 'espaco';
+  const serie = (A,briga,E) => {
+    const circuito = E?.circuito, total = S=>circuito ? E.total(S) : S.cfg.rod;
+    const fundo = id => circuito ? ({fatia:'doces', pouso:'espaco', perolas:'farol', remo:'orla', cordao:'blocos'}[id] || circuito.fundo) : ({boia:'orla', carga:'vulcao', molas:'espaco'})[id] || 'espaco';
     const st = A.st;
     let arena, V, bonecos;
     const fechar = () => { if (arena) arena.close(); arena = null; };
@@ -182,7 +183,7 @@
       if (arena && arena.m.sd !== m.sd) fechar();
       if (!arena) {
         arena = new AR.Arena(A, S, m, fundo(m.g));
-        arena.box.classList.add('neon-jogo');
+        arena.box.classList.add(circuito ? 'circuito-sala' : 'neon-jogo');
         if (briga) arena.box.classList.add('briga-jogo');
         arena.box.style.setProperty('--jogadores', arena.w.m);
         const menu = document.createElement('button');
@@ -195,11 +196,13 @@
       arena.S = S;
     };
     function previa(S) {
-      const id = S.cfg.mode === 'circuito' ? (briga ? 'boia' : 'rebote') : S.cfg.mode;
+      const id = S.cfg.mode === 'circuito' ? circuito ? circuito.provas[0] : (briga ? 'boia' : 'rebote') : S.cfg.mode;
       const skin = fundo(id), cols = A.cols();
       const g = st.setTable(S.cfg, A.light(), 13, 13, { bare: 1, none: 1, skin: PS.SK[skin] });
       PS.back(skin, g, st);
-      const w = M.world(id, 93, S.pl.length, { rr: M.rng(4) }), contexto = {st,g,w,cols,S};
+      const w = M.world(id, 93, S.pl.length, { rr: M.rng(4), tm:S.tm, one:circuito?.cat==='um'?0:-1 });
+      const vazio=()=>{};
+      const contexto = {st,g,w,cols,S,A,tc:AR.CORES, on:0, pl:[], say:vazio, shake:vazio, burst:vazio, nearMe:()=>false};
       const vis = AR.VIS[id](contexto);
       bonecos = w.P.map((p, i) => {
         const tk = st.token(A.look(i), cols[i], 3.2, 1);
@@ -207,6 +210,29 @@
         g.add(tk); return tk;
       });
       contexto.tk = bonecos;
+      if (circuito) {
+        // Prévia leve com o cenário real e os robôs da primeira prova.
+        let acumulado=0;
+        const animar = dt=>{
+          if (arena || w.end) return;
+          acumulado+=Math.min(.1,dt);
+          if (acumulado<1/30) return;
+          while (acumulado>=1/60) { M.tick(w,1/60); acumulado-=1/60; }
+          w.fx.length=0;
+          vis.tick(w.t,1/30);
+          bonecos.forEach((tk,i)=>{
+            const p=w.P[i];
+            tk.visible=!(vis.hide && vis.hide(p));
+            tk.position.set(p.x,p.y+(vis.lift||0),p.z);
+            tk.m.rotation.y=p.a;
+          });
+        };
+        w.t=0;
+        st.tv={t:[0,.45,0],az:0,pit:.92,w:12,d:12,h:2,...vis.cam,up:1};
+        animar(1/30);
+        st.ticks.push(animar);
+        return;
+      }
       const anima = () => {
         const t = performance.now() / 1000;
         if (briga) {
@@ -222,7 +248,8 @@
       anima(); st.ticks.push(() => { if (!arena) anima(); });
       st.tv = { t: [0, 0.55, 0], az: 0.08, pit: 0.72, w: 12, d: 11.7, h: 2, up: 1 };
     }
-    const marca = (g, v) => M.DEF[g].kind !== 'surv' ? U.pl(v, 'ponto', 'pontos')
+    const marca = (g, v) => circuito && ['um','times'].includes(M.DEF[g].cat) ?
+      (v===500?'Empate':v===1000?'Vitória':'Derrota') : M.DEF[g].kind !== 'surv' ? U.pl(v, 'ponto', 'pontos')
       : v >= 9000 ? (briga ? U.pl(Math.floor((v-9000)/100),'vida','vidas') + ' · ' + U.pl(v%100,'arremesso','arremessos') : 'de pé') : (v / 100).toFixed(1).replace('.', ',') + ' s';
     return {
       build(S) { V = S; previa(S); },
@@ -230,7 +257,7 @@
       free: fechar, get arena() { return arena; },
       bob: p => [bonecos[p]], score: (S, p) => String(S.pl[p].pt), unit: () => 'pts',
       res: (S, p) => U.pl(S.pl[p].pt, 'ponto', 'pontos'),
-      roundName: S => 'Arena ' + S.round + ' de ' + S.cfg.rod,
+      roundName: S => S.finalistas ? 'Desempate' : 'Arena ' + S.round + ' de ' + total(S),
       async play(e) {
         const [, k, g, lista] = e;
         if (k === 'mg' && arena) arena.start();
@@ -239,7 +266,7 @@
         A.X.play('ev');
         const linhas = lista.map(([p, pos, v, ganho]) => {
           V.pl[p].pt += ganho;
-          return `<div><em>${pos + 1}</em>${A.av(p)}<b>${A.esc(A.nm(p))}<small>${marca(g, v)}</small></b><span>+${ganho} pts</span></div>`;
+          return `<div><em>${pos + 1}</em>${A.av(p)}<b>${A.esc(A.nm(p))}<small>${e[4]===p?'Chefão · ':V.tm?'Time '+('ABCD'[V.tm[p]])+' · ':''}${marca(g, v)}</small></b><span>+${ganho} pts</span></div>`;
         });
         await A.flash(`<div class="card gm"><h2>${M.DEF[g].n}</h2><div class="rk">${linhas.join('')}</div></div>`, 2700);
       },
@@ -248,7 +275,8 @@
         if (h.k === 'br') {
           if (!arena.bf) {
             arena.brief(L => L.forEach(p => A.act({ t: 'ok', p, sd: h.m.sd })));
-            arena.bf.querySelector('.bh small').textContent = 'Arena ' + S.round + ' de ' + S.cfg.rod;
+            const titulo=arena.bf.querySelector('.bh small');
+            titulo.textContent = S.finalistas ? 'Desempate · Vale 1 ponto' : (circuito ? titulo.textContent+' · ' : '') + 'Arena ' + S.round + ' de ' + total(S);
           }
           arena.ready(h);
         } else arena.start();
@@ -256,6 +284,12 @@
       },
     };
   };
+  for (const [id,c] of Object.entries(M.CIRCUITOS)) {
+    VW[id]=A=>serie(A,false,root.RMCore.REG[id]);
+    HOWTO[id]=[['trophy',c.n,c.regra],...c.provas.map(g=>{
+      const d=M.DEF[g]; return [d.ic,d.n,d.d];
+    })];
+  }
   VW.neon = A => serie(A,false);
   VW.briga = A => serie(A,true);
   HOWTO.briga = [
