@@ -5,10 +5,10 @@
   const { clone, REG } = root.RMCore, E = REG.mira;
   const css = document.createElement('style');
   css.textContent = `
-#hud:has(.mi-live) #pan{display:contents}
-#hud:has(.mi-live) :is(#pls,#info,#tb,#sc,#se,#emo){display:none}
-#hud:has(.mi-live) #side #sm{min-width:44px;min-height:44px}
-#hud:has(.mi-live) #side{position:fixed;inset:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) auto auto;width:auto;z-index:3}
+#hud.mira-ativa #pan{display:contents}
+#hud.mira-ativa :is(#pls,#info,#tb,#sc,#se,#emo){display:none}
+#hud.mira-ativa #side #sm{min-width:44px;min-height:44px}
+#hud.mira-ativa #side{position:fixed;inset:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) auto auto;width:auto;z-index:3}
 .mi-live{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:none;color:#fff;font:20px/1 var(--d);user-select:none;background:linear-gradient(#05193277,transparent 21%,transparent 81%,#05193299)}
 .mi-live.mi-tv{cursor:default}.mi-live *{pointer-events:none}
 .mi-live :is(header,footer){position:absolute;left:calc(9px + env(safe-area-inset-left));display:flex;gap:7px;align-items:center}

@@ -17,6 +17,8 @@
   }
   let stage, ses = null, net, netP = null, tab = 'Jogadores', screen = 'home', demoR = null, dm = 0, view = null;
   const PMP = root.RMPMaps, PT = REG.party, MD = root.RMMini.DEF, drop = () => { if (view && view.free) view.free(); view = null; };
+  const mapaLink = new URLSearchParams(location.search).get('mapa');
+  if (jogoLink === 'party' && PMP.ORDER.includes(mapaLink)) set.cfgs.party = { ...set.cfgs.party, pm:mapaLink };
   const myCfg = (g = set.game) => ({ ...(set.cfgs[g] || {}), map: set.map });
   X.set(set.snd); addEventListener('pointerdown', () => X.start(), { capture: true }); addEventListener('keydown', () => X.start(), { capture: true });
 
@@ -30,27 +32,102 @@
 
   const CONTA = root.RMConta({ $, $$, ic, av, esc, modal, hide, toast, N, set, save, REG, ORDER, press, tela: s => { screen = s; } });
 
+  const celular = root.RMCelular;
+  const instalar = ic('download-simple') + '<span>Instalar</span>';
+  const ampliar = '<button class="btn s" data-ampliar></button>';
+  $('#instalar').innerHTML = instalar;
+  $('#graficos button').onclick = () => location.reload();
+  celular.iniciar({ ic, toast, modal, hide, store:N.store });
+
   // ---------- Início ----------
   function theme(m) { const c = { friburgo: ['#17a05d', '#0e6b41'], rio: ['#0f86c4', '#0b5f94'], mundo: ['#2c5fc4', '#1f3f8a'] }[m]; document.documentElement.style.setProperty('--map', c[0]); document.documentElement.style.setProperty('--map2', c[1]); }
+  // O desenho usa as mesmas casas e bifurcações da partida.
+  const tamanhoDoMapa = m => m.X.length <= 30 ? 'Curto' : m.X.length >= 55 ? 'Grande' : 'Médio';
+  const opcoesDeMapa = () => PMP.ORDER.slice().sort((a,b) => PMP.MAPS[a].X.length - PMP.MAPS[b].X.length);
+  const miniaturas = {};
+  function miniMapa(m) {
+    if (miniaturas[m.id]) return miniaturas[m.id];
+    const [w,d] = m.area || [27,19.5], k = Math.min(112/w,74/d);
+    const pontos = m.X.map(([x,z]) => [Math.round(60+x*k),Math.round(40+z*k)]);
+    const trilha = m.nx.map((dest,i) => dest.map(j => 'M'+pontos[i]+'L'+pontos[j]).join('')).join('');
+    const especiais = {g:'#fff',e:'#ffea56',c:'#69f9a7',d:'#ffa6b4',l:'#ffbf4f'};
+    const casas = pontos.map(([x,y],i) => {
+      const cor = especiais[m.T[i]];
+      return '<circle cx="'+x+'" cy="'+y+'" r="'+(cor ? 3.2 : 1.65)+'" fill="'+(cor || 'white')+'"/>';
+    }).join('');
+    return miniaturas[m.id] = '<svg class="mapinha" viewBox="0 0 120 80" aria-hidden="true"><path d="'+trilha+'" stroke="#2b1a2e66" stroke-width="4.7" stroke-linecap="round"/>'+casas+'</svg>';
+  }
+  function listaMapas(atual, modalMapa) {
+    return '<div class="lista-mapas" '+(modalMapa ? '' : 'data-k="pm"')+'>'+opcoesDeMapa().map(k => {
+      const m = PMP.MAPS[k];
+      return `<button type="button" data-v="${k}" aria-pressed="${k===atual}" style="--tom:${m.col}">
+        <span class="trajeto">${miniMapa(m)}${ic('check')}</span>
+        <span><b>${m.n}</b><small>${tamanhoDoMapa(m)} · ${m.X.length} casas</small></span>
+      </button>`;
+    }).join('')+'</div>';
+  }
+  function mapaInicial() {
+    const atual = PT.sanitize(set.cfgs.party).pm, m = PMP.MAPS[atual];
+    const box = $('#maps'), ordem = opcoesDeMapa();
+    const trocar = k => {
+      X.play('tap');
+      set.cfgs.party = { ...set.cfgs.party, pm:k };
+      save(); mapaInicial(); demo();
+    };
+    box.className = 'escolher-mapa';
+    box.style.setProperty('--tom', m.col);
+    box.innerHTML = `<button aria-label="Mapa anterior">${ic('arrow-left')}</button>
+      <button id="todosMapas" aria-label="Escolher mapa, ${m.n}">${ic(m.ic)}
+        <span><b>${m.n}</b><small>${tamanhoDoMapa(m)} · ${m.X.length} casas</small></span>${ic('dots-nine')}
+      </button><button aria-label="Próximo mapa">${ic('arrow-right')}</button>`;
+    const ir = passo => trocar(ordem[(ordem.indexOf(atual)+passo+ordem.length)%ordem.length]);
+    box.firstElementChild.onclick = () => ir(-1);
+    box.lastElementChild.onclick = () => ir(1);
+    $('#todosMapas').onclick = () => {
+      const pick = modal(`<div class="mapas-topo"><h2>Escolher mapa</h2><button class="ib" data-x aria-label="Fechar">${ic('x')}</button></div>
+        ${listaMapas(atual,true)}`,{cls:'mapas-card',nofocus:1});
+      $$('.lista-mapas button',pick).forEach(b => { b.onclick = () => { hide(); trocar(b.dataset.v); }; });
+    };
+  }
+
   function home() {
     screen = 'home'; $('#screen').hidden = true; $('#hud').hidden = true; $('#home').hidden = false; hide(); theme(set.map);
-    $('#me').innerHTML = av(set.me) + `<span style="flex:1"><b>${esc(set.me.n || 'Escolha seu nick')}</b><small>${Ch.CH[set.me.t][1]} · toque para personalizar</small></span>` + ic('t-shirt'); $('#me').onclick = () => profile(home); const bK = $('#bRank'); bK.innerHTML = ic('trophy') + 'Ranking'; bK.onclick = () => { X.play('tap'); CONTA.ranking(home); }; getNet().then(n => { bK.hidden = !(n && n.kind === 'ws'); });
+    $('#me').innerHTML = av(set.me) + `<span style="flex:1"><b>${esc(set.me.n || 'Escolha seu nick')}</b><small>${Ch.CH[set.me.t][1]} · toque para personalizar</small></span>` + ic('t-shirt'); $('#me').onclick = () => profile(home); const bK = $('#bRank'); bK.innerHTML = ic('trophy') + 'Ranking'; bK.onclick = () => { X.play('tap'); CONTA.ranking(home); }; getNet().then(n => { bK.hidden = !navigator.onLine || !(n && n.kind === 'ws'); });
     const cats = $('#cats'), list = () => { const L = cat < 0 ? ORDER : filtros[cat][1]; $('#games').classList.toggle('novos', cat === 0 || cat === 1); $('#games').innerHTML = L.map(g => `<button data-g="${g}" aria-pressed="${g === set.game}" style="--c:${REG[g].col}">${ic(REG[g].ic)}<b>${REG[g].n}</b></button>`).join(''); bindG(); }, gn = () => { const e = REG[set.game]; $('#gname').textContent = e.n; $('#gtag').textContent = `${e.tag}. ${e.min === e.max ? e.max : e.min + ' a ' + e.max} jogadores.${stat[set.game] ? ` Você ganhou ${stat[set.game].v} de ${stat[set.game].j}.` : ''}`; };
     const bindG = () => $$('#games button').forEach(b => { b.onclick = () => { X.play('tap'); set.game = b.dataset.g; save(); press($('#games'), b); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); gn(); maps(); demo(); }; if (b.dataset.g === set.game) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
-    const maps = () => { if (set.game === 'party') { const pm = PT.sanitize(set.cfgs.party).pm; $('#maps').className = 'maps slim seven'; $('#maps').innerHTML = PMP.ORDER.map(k => `<button data-m="${k}" aria-pressed="${k === pm}" style="background:${PMP.MAPS[k].col}">${ic(PMP.MAPS[k].ic)}${k === 'blocos' ? 'Blocos' : PMP.MAPS[k].n.split(' ')[k === 'vulcao' ? 2 : k === 'espaco' || k === 'doces' ? k === 'doces' ? 2 : 1 : 0]}</button>`).join(''); $$('#maps button').forEach(b => { b.onclick = () => { X.play('tap'); set.cfgs.party = { ...(set.cfgs.party || {}), pm: b.dataset.m }; save(); press($('#maps'), b); demo(); }; }); return; } $('#maps').className = 'maps slim';
+    const maps = () => { if (set.game === 'party') return mapaInicial(); $('#maps').className = 'maps slim';
     $('#maps').innerHTML = Object.entries(M.MAPS).map(([k, m]) => `<button class="${k}" data-m="${k}" aria-pressed="${k === set.map}">${ic({ friburgo: 'mountains', rio: 'sun-horizon', mundo: 'globe-hemisphere-west' }[k])}${k === 'rio' ? 'Rio' : k === 'friburgo' ? 'Friburgo' : 'Mundo'}</button>`).join('');
     $$('#maps button').forEach(b => { b.onclick = () => { X.play('tap'); set.map = b.dataset.m; save(); press($('#maps'), b); theme(set.map); demo(); }; }); }; maps();
     const pickG = g => { set.game = g; save(); list(); gn(); maps(); demo(); }; if (cat >= 0 && !filtros[cat][1].includes(set.game)) cat = -1; cats.innerHTML = `<button data-c="-1" aria-pressed="${cat < 0}">Todos</button>${filtros.map((x, i) => `<button data-c="${i}" aria-pressed="${cat === i}">${x[0]}</button>`).join('')}<button data-c="r">${ic('dice-five')}Surpresa</button>`;
     $$('button', cats).forEach(b => { b.onclick = () => { if (b.dataset.c === 'r') { X.play('card'); const o = (cat < 0 ? ORDER : filtros[cat][1]).filter(g => g !== set.game); return pickG(o[Math.floor(Math.random() * o.length)]); } X.play('tap'); cat = +b.dataset.c; press(cats, b); if (cat >= 0 && !filtros[cat][1].includes(set.game)) return pickG(filtros[cat][1][0]); list(); }; }); list(); gn();
     const sv = N.store.get('rm_save'), rm = N.store.get('rm_room'), bR = $('#bResume'); bR.hidden = !(sv && sv.G) && !rm; if (rm) { bR.textContent = 'Voltar para a sala ' + rm.toUpperCase(); bR.onclick = () => joinRoom(rm); } else if (sv && sv.G) { bR.textContent = `Continuar ${eng(sv.R.g).n} (rodada ${sv.G.r || sv.G.round || 1})`; bR.onclick = () => begin(new N.LocalSession(set.me, 'magnata', {}, sv)); }
     $('#bBots').onclick = () => named(() => { const s = new N.LocalSession(set.me, set.game, myCfg()); for (let i = 0; i < (NB[set.game] || 3); i++) s.send({ t: 'bot' }); begin(s); });
-    $('#bOnline').onclick = () => named(online);
+    $('#bOnline').onclick = () => navigator.onLine === false ? toast('Sem conexão. Você ainda pode jogar com bots ou no mesmo aparelho.', true) : named(online);
+    celular.atualizar();
     $('#quad').innerHTML = [['users-three', 'Mesmo aparelho'], ['question', 'Como jogar'], ['gear-six', 'Ajustes'], [set.snd ? 'speaker-high' : 'speaker-slash', set.snd ? 'Som ligado' : 'Sem som']].map(([i, t]) => `<button>${ic(i)}${t}</button>`).join('');
     const q = $$('#quad button'); q[0].onclick = () => named(() => { const s = new N.LocalSession(set.me, set.game, myCfg()); s.send({ t: 'human' }); begin(s); }); q[1].onclick = () => how(set.game); q[2].onclick = settings; q[3].onclick = () => { set.snd = !set.snd; X.set(set.snd); save(); home2(); }; demo();
   }
   function named(f) { if (set.me.n) return f(); profile(ok => { if (ok) f(); else home(); }); }
   // quanto da tela o menu ocupa: embaixo no celular em pé, ao lado no deitado e no computador
-  const menuW = () => { const h = screen === 'home' || screen === 'dress', f = $(screen === 'dress' ? '#dress .sheet' : '#home .sheet'), lado = innerWidth >= 900 && innerHeight > 520 ? 440 : innerHeight <= 520 && innerWidth > innerHeight ? f.offsetWidth : 0; stage.sideW = h ? lado : 0; stage.panel = h && !lado ? f.offsetHeight : 0; stage.topPad = innerHeight <= 640 ? 56 : innerWidth < 900 ? 96 : 60; };
+  function menuW() {
+    const dress = screen === 'dress', f = $(dress ? '#dress .sheet' : '#home .sheet');
+    const lado = innerWidth >= 900 && innerHeight > 520 ? 440 : innerHeight <= 520 && innerWidth > innerHeight ? f.offsetWidth : 0;
+    stage.sideW = lado;
+    stage.panel = lado ? 0 : f.offsetHeight;
+    if (!dress) {
+      const nome = $('#gname');
+      nome.style.fontSize = '';
+      if (nome.scrollWidth > nome.clientWidth && nome.clientWidth) {
+        const tamanho = parseFloat(getComputedStyle(nome).fontSize);
+        nome.style.fontSize = Math.max(18, Math.floor(tamanho * nome.clientWidth / nome.scrollWidth)) + 'px';
+      }
+      stage.topPad = $('#home h1').getBoundingClientRect().bottom + 6;
+      const maps = $('#maps'), op = $('[aria-pressed=true]', maps);
+      if (op && maps.scrollWidth > maps.clientWidth) {
+        maps.scrollLeft += op.getBoundingClientRect().left - maps.getBoundingClientRect().left + (op.offsetWidth - maps.clientWidth)/2;
+      }
+    } else stage.topPad = lado ? 10 : $('#dress .top').getBoundingClientRect().bottom + 6;
+  }
   // mesa de exemplo atrás do menu
   function demo(g = set.game, cfg0) {
     if (!stage) return; stage.dress(null); stage.setPawns([]); stage.mark([]); stage.active = null; stage.setView('menu'); drop(); const mg = g === 'magnata', e = REG[g], n0 = Math.min(e.max, 4), cfg = e.sanitize({ ...(cfg0 || set.cfgs[g] || {}), map: cfg0 ? cfg0.map : set.map }); if (g === 'festa') cfg.mode = 'normal';
@@ -74,12 +151,14 @@
     $('#dr').onclick = () => { X.play('card'); const l = RoomHost.randomLook(); d.t = l.t; d.k = l.k; opts(); pv(); };
     const end = save_ => { d.n = E.cleanText($('#pname').value, 16) || (save_ ? Ch.NICKS[Math.floor(Math.random() * Ch.NICKS.length)] : ''); box.hidden = true; box.innerHTML = ''; stage.dress(null); [stage.panel, stage.topPad, stage.sideW] = pan0; stage.sideN = stage.sideW; stage.setView('menu'); stage.aim(true); screen = back; if (save_ && !seat) { set.me = { n: d.n, c: d.c, t: d.t, k: d.k }; save(); CONTA.manda(); } done(save_ ? d : null); };
     $('#pok').onclick = () => { X.play('ok'); end(true); }; $('#dx').onclick = () => end(false); $('#pname').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-    const fit = () => { menuW(); stage.sideN = stage.sideW; stage.topPad = stage.sideW ? 10 : 70; }; opts(); fit(); pv(1); stage.panelNow = stage.panel;
+    const fit = () => { menuW(); stage.sideN = stage.sideW; }; opts(); fit(); pv(1); stage.panelNow = stage.panel;
   }
   const segH = (id, opts, v) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${String(k) === String(v)}">${l}</button>`).join('')}</div>`;
   function settings() {
-    modal(`<h2>Ajustes</h2><div class="opt"><span class="l">Luz do cenário</span>${segH('sl', [['dia', 'Dia'], ['tarde', 'Tarde'], ['noite', 'Noite']], set.light)}</div><div class="opt"><span class="l">Qualidade gráfica</span>${segH('sq', [['auto', 'Auto'], ['baixa', 'Leve'], ['media', 'Média'], ['alta', 'Alta']], set.q)}<small>No Auto, a resolução e as sombras baixam sozinhas se o aparelho engasgar.</small></div><button class="sw" role="switch" id="ss" aria-checked="${set.snd}"><span>Sons</span><i></i></button>${document.fullscreenEnabled ? `<button class="sw" role="switch" id="sf" aria-checked="${!!document.fullscreenElement}"><span>Tela cheia</span><i></i></button>` : ''}<button class="btn p" data-x>Fechar</button>`);
-    if ($('#sf')) $('#sf').onclick = async e => { const b = e.currentTarget, on = !document.fullscreenElement; try { await (on ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen()); b.setAttribute('aria-checked', on); } catch (x) { toast('Este navegador não deixou.'); } };
+    modal(`<h2>Ajustes</h2><div class="opt"><span class="l">Luz do cenário</span>${segH('sl', [['dia', 'Dia'], ['tarde', 'Tarde'], ['noite', 'Noite']], set.light)}</div><div class="opt"><span class="l">Qualidade gráfica</span>${segH('sq', [['auto', 'Auto'], ['baixa', 'Leve'], ['media', 'Média'], ['alta', 'Alta']], set.q)}<small>No Auto, a resolução e as sombras baixam sozinhas se o aparelho engasgar.</small></div><button class="sw" role="switch" id="ss" aria-checked="${set.snd}"><span>Sons</span><i></i></button><button class="sw" role="switch" id="dicas-giro"><span>Dicas de rotação</span><i></i></button>
+      <div class="row opcoes-app">${ampliar}<button class="btn s" data-instalar>${instalar}</button></div>
+      <p class="estado-app" data-app-status></p><button class="btn p" data-x>Fechar</button>`, { cls:'ajustes' });
+    celular.ajustes();
     $$('#sl button').forEach(b => { b.onclick = () => { set.light = b.dataset.v; save(); press($('#sl'), b); stage.setLight(set.light); }; }); $$('#sq button').forEach(b => { b.onclick = () => { set.q = b.dataset.v; save(); press($('#sq'), b); stage.quality(set.q); }; }); $('#ss').onclick = e => { set.snd = !set.snd; X.set(set.snd); save(); e.currentTarget.setAttribute('aria-checked', set.snd); if (screen === 'home') home2(); };
   }
   const home2 = () => { const b = $$('#quad button')[3]; if (b) b.innerHTML = ic(set.snd ? 'speaker-high' : 'speaker-slash') + (set.snd ? 'Som ligado' : 'Sem som'); };
@@ -95,17 +174,17 @@
     screen = 'online'; $('#home').hidden = true; const s = $('#screen'); s.hidden = false; s.className = 'full'; stopList();
     s.innerHTML = `<div class="hd"><button class="ib" id="bk" aria-label="Voltar">${ic('arrow-left')}</button><h2>Jogar online</h2></div><div class="bd" id="ob"><p class="note">Conectando…</p></div>`; $('#bk').onclick = () => { stopList(); home(); };
     const n = await getNet(); if (screen !== 'online') return; const ob = $('#ob');
-    if (!n) { ob.innerHTML = `<h3>Online indisponível aqui</h3><p class="note">Para jogar online por esta página é preciso estar conectado à conta Claude e ter recebido acesso a ela pelo botão Compartilhar. No servidor próprio, basta abrir o endereço dele.</p><button class="btn p" id="again">Tentar de novo</button><button class="btn" id="lb">Jogar com bots</button>`; $('#again').onclick = online; $('#lb').onclick = () => { home(); $('#bBots').click(); }; return; }
+    if (navigator.onLine === false || !n) { ob.innerHTML = `<h3>Online indisponível aqui</h3><p class="note">Para entrar em salas, verifique a conexão e tente de novo. Você também pode jogar com bots ou com amigos no mesmo aparelho.</p><button class="btn p" id="again">Tentar de novo</button><button class="btn" id="lb">Jogar com bots</button>`; $('#again').onclick = online; $('#lb').onclick = () => { home(); $('#bBots').click(); }; return; }
     ob.innerHTML = `<div class="row"><button class="btn p" id="mk">Criar sala privada</button><button class="btn g" id="mkp">Criar sala aberta</button></div><h3>Entrar com código</h3><form class="join" id="jf"><input class="in" id="jc" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE" aria-label="Código da sala"><button class="btn p">Entrar</button></form><h3>Salas abertas agora</h3><div class="rooms" id="rl"></div>${n.kind === 'ws' && !CONTA.nome() ? `<div class="cv"><p><b>Você está como visitante.</b> Com uma conta, as partidas online valem pontos no ranking.</p><button class="btn" id="mkc">Criar conta ou entrar</button></div>` : ''}`; if ($('#mkc')) $('#mkc').onclick = () => { stopList(); CONTA.entrar(online, 1); };
     $('#mk').onclick = () => createRoom(0); $('#mkp').onclick = () => createRoom(1); $('#jf').onsubmit = e => { e.preventDefault(); const c = $('#jc').value.trim(); if (/^[a-z]{5}$/i.test(c)) joinRoom(c); else toast('O código tem 5 letras.'); };
     offList = await n.list(a => { const rl = $('#rl'); if (!rl) return; rl.innerHTML = a.length ? a.slice(0, 20).map(r => `<button data-c="${esc(String(r.c).slice(0, 5))}"><span class="av" style="background:var(--map)">${ic('users-three')}</span><span style="flex:1"><b>Sala de ${esc(E.cleanText(r.o, 14) || 'alguém')}</b><span class="note">${eng(r.g).n} · ${+r.n || 1} ${+r.n > 1 ? 'pessoas' : 'pessoa'}</span></span>${ic('caret-right')}</button>`).join('') : '<p class="note">Nenhuma no momento. Crie uma sala aberta e ela aparece aqui para os outros.</p>'; $$('button', rl).forEach(b => { b.onclick = () => joinRoom(b.dataset.c); }); });
     if (screen !== 'online') stopList();
   }
   async function createRoom(pub) { busy('Criando a sala'); try { const s = await net.create(set.me, set.game, myCfg(), pub); hide(); stopList(); N.store.set('rm_room', s.code); begin(s); } catch (e) { hide(); toast(e.message || 'Não deu para criar a sala.'); } }
-  async function joinRoom(c) { busy('Entrando na sala ' + c.toUpperCase()); const n = await getNet(); if (!n) { hide(); N.store.set('rm_room', null); return online(); } try { const s = await n.join(c, set.me); hide(); stopList(); N.store.set('rm_room', c.toLowerCase()); begin(s); } catch (e) { hide(); N.store.set('rm_room', null); toast(e.message || 'Não deu para entrar.'); if (screen === 'home') home(); } }
+  async function joinRoom(c) { busy('Entrando na sala ' + c.toUpperCase()); const n = await getNet(); if (!n || navigator.onLine === false) { hide(); return online(); } try { const s = await n.join(c, set.me); hide(); stopList(); N.store.set('rm_room', c.toLowerCase()); begin(s); } catch (e) { hide(); N.store.set('rm_room', null); toast(e.message || 'Não deu para entrar.'); if (screen === 'home') home(); } }
   function busy(t) { modal(`<h2>${esc(t)}…</h2><p class="note">Pode levar alguns segundos.</p>`, { lock: 1 }); }
   function begin(s) {
-    ses = s; if (s.host && s.kind === 'local') s.host.hold = () => screen === 'game' && (run > 0 || (!ov.hidden && (!!ov.dataset.ev || !!s.host.E.coop))); V = null; seen = -1; logs = []; stage.flush(); drop(); $('#home').hidden = true; s.on('state', onState); s.on('status', m => { const n = $('#net'); n.textContent = m; n.hidden = !m; }); tab = 'Jogadores'; onState();
+    ses = s; if (s.host && s.kind === 'local') s.host.hold = () => screen === 'game' && (stage.lost || document.hidden || run > 0 || (!ov.hidden && (!!ov.dataset.ev || !!s.host.E.coop))); V = null; seen = -1; logs = []; stage.flush(); drop(); $('#home').hidden = true; s.on('state', onState); s.on('status', m => { const n = $('#net'); n.textContent = m; n.hidden = !m; }); tab = 'Jogadores'; onState();
   }
   function quit() { if (ses) { ses.on('state', null); ses.on('status', null); ses.leave(); if (ses.kind === 'online') N.store.set('rm_room', null); else if (R() && R().st !== 'game') N.store.set('rm_save', null); } $('#net').hidden = true; drop(); ses = null; run = 0; queue = []; stage.flush(); stage.mark([]); clearInterval(tbI); home(); }
 
@@ -127,7 +206,9 @@
       (faltam>1 ? `Faltam pelo menos ${faltam} jogadores` : 'Falta pelo menos 1 jogador') :
       r.cup?.custom ? 'Começar campeonato' : r.cup ? 'Começar a noite de jogos' : 'Começar '+e0.n;
     const foc = document.activeElement && document.activeElement.id;
-    s.innerHTML = `<div class="hd"><button class="ib" id="bk" aria-label="Sair">${ic('arrow-left')}</button><h2>${on ? 'Sala' : 'Nova partida'}</h2>${on ? `<button class="code" id="cp" aria-label="Copiar código">${esc((ses.code || r.code).toUpperCase())}${ic('copy')}</button>` : ''}</div><div class="tabs" role="tablist">${TABS.map((t, i) => `<button role="tab" aria-selected="${t === tab}">${t}</button>`).join('')}</div><div class="bd">${{ Jogadores: tPlayers, Campeonato: () => root.RMCopaView.form(r,own,cupApi()), Jogo: tGame, Modo: tMode, Mapa: tMap, Regras: tRules, Casas: tSpec, Desafios: tChal, Minijogos: r.g === 'party' ? tPMini : tMini, Itens: tItens, Nomes: tNames }[tab](r, own, on)}</div><div class="ft">${own ? `<button class="btn p" id="go" ${!torneio && (few || pendencia) ? 'disabled' : ''}>${esc(goLabel)}</button>` : `<p class="note" style="text-align:center">Esperando <b>${esc((r.seats.find(x => x.id === r.own) || {}).n || 'o anfitrião')}</b> começar.</p>`}</div>`;
+    s.innerHTML = `<div class="hd"><button class="ib" id="bk" aria-label="Sair">${ic('arrow-left')}</button><h2>${on ? 'Sala' : 'Nova partida'}</h2><button class="ib" data-ampliar></button>${on ? `<button class="code" id="cp" aria-label="Copiar código">${esc((ses.code || r.code).toUpperCase())}${ic('copy')}</button>` : ''}</div><div class="tabs" role="tablist">${TABS.map((t, i) => `<button role="tab" aria-selected="${t === tab}">${t}</button>`).join('')}</div><div class="bd">${{ Jogadores: tPlayers, Campeonato: () => root.RMCopaView.form(r,own,cupApi()), Jogo: tGame, Modo: tMode, Mapa: tMap, Regras: tRules, Casas: tSpec, Desafios: tChal, Minijogos: r.g === 'party' ? tPMini : tMini, Itens: tItens, Nomes: tNames }[tab](r, own, on)}</div><div class="ft">${own ? `<button class="btn p" id="go" ${!torneio && (few || pendencia) ? 'disabled' : ''}>${esc(goLabel)}</button>` : `<p class="note" style="text-align:center">Esperando <b>${esc((r.seats.find(x => x.id === r.own) || {}).n || 'o anfitrião')}</b> começar.</p>`}</div>`;
+    if (tab === 'Jogadores') celular.dica($('.bd', s), r.g, ses.mine().length);
+    celular.atualizar();
     if (String(was) === String(tab)) $('.bd', s).scrollTop = keep; if (foc && $('#' + CSS.escape(foc))) $('#' + CSS.escape(foc)).focus({ preventScroll: true });
     $('#bk').onclick = quit; $$('.tabs button', s).forEach((b, i) => { b.onclick = () => { tab = TABS[i]; X.play('tap'); lobby(); }; if (TABS[i] === tab) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); });
     if ($('#cp')) $('#cp').onclick = async () => { try { await navigator.clipboard.writeText((ses.code || r.code).toUpperCase()); toast('Código copiado'); } catch (e) { toast('Código: ' + (ses.code || r.code).toUpperCase()); } };
@@ -138,8 +219,14 @@
     $$('[data-act]', s).forEach(b => { b.onclick = () => { const a = b.dataset.act, i = +b.dataset.i; X.play('tap'); if (a === 'bot' || a === 'human') ses.send({ t: a }); if (a === 'kick') ses.send({ t: 'kick', i }); if (a === 'pub') ses.send({ t: 'pub', v: !r.pub }); if (a === 'prof') editSeat(i); }; });
     if (!own) return;
     $$('[data-g]', s).forEach(b => { b.onclick = () => { X.play('tap'); const g = b.dataset.g; if (g === r.g) { tab = 'Modo'; return lobby(); } set.game = g; save(); tab = 'Modo'; ses.send({ t: 'game', g, c: set.cfgs[g] || {} }); }; }); $$('[data-cup]', s).forEach(b => { b.onclick = () => { X.play('tap'); tab='Jogadores'; ses.send({ t: 'cup', n: +b.dataset.cup }); }; });
-    $$('[data-k]', s).forEach(b => { const k = b.dataset.k; if (b.classList.contains('sw')) b.onclick = () => cfg({ [k]: r.cfg[k] ? 0 : 1 }); else $$('button', b).forEach(q => { q.onclick = () => { const v = q.dataset.v; cfg({ [k]: k === 'map' || k === 'mode' || isNaN(+v) ? v : +v }); }; }); });
-    $$('[data-pre]', s).forEach(b => { b.onclick = () => { const e = EG(), keepK = { map: r.cfg.map, mode: r.cfg.mode, bot: r.cfg.bot }; if (r.cfg.pm) Object.assign(keepK, { pm: e.PRESETS[b.dataset.pre].c.pm || r.cfg.pm, mgs: r.cfg.mgs, its: r.cfg.its }); if (r.cfg.names) keepK.names = r.cfg.names; cfg({ ...e.DEF, ...e.PRESETS[b.dataset.pre].c, ...keepK }); }; });
+    $$('[data-k]', s).forEach(b => { const k = b.dataset.k; if (b.classList.contains('sw')) b.onclick = () => cfg({ [k]: r.cfg[k] ? 0 : 1 }); else $$('button', b).forEach(q => { q.onclick = () => { const v = q.dataset.v; if (k === 'pm') $('.bd',s).scrollTop = 0; cfg({ [k]: k === 'map' || k === 'mode' || isNaN(+v) ? v : +v }); }; }); });
+    $$('[data-pre]', s).forEach(b => { b.onclick = () => {
+      const e = EG(), preset = e.PRESETS[b.dataset.pre].c;
+      const keep = { map: r.cfg.map, mode: modoPreset(r.cfg, preset), bot: r.cfg.bot };
+      if (r.cfg.pm) Object.assign(keep, { pm: preset.pm || r.cfg.pm, mgs: r.cfg.mgs, its: r.cfg.its });
+      if (r.cfg.names) keep.names = r.cfg.names;
+      cfg({ ...e.DEF, ...preset, ...keep });
+    }; });
     $$('[data-sp]', s).forEach(b => { b.onchange = () => { const v = r.cfg.spec.slice(); v[+b.dataset.sp] = b.value; cfg({ spec: v }); }; });
     $$('[data-set]', s).forEach(b => { b.onclick = () => { const [k, v] = b.dataset.set.split(':'), a = r.cfg[k]; const n = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; if ((k === 'chs' || k === 'mgs') && !n.length) return toast('Deixe pelo menos um minijogo.'); cfg({ [k]: n }); }; });
     $$('[data-all]', s).forEach(b => { b.onclick = () => { const [k, c] = b.dataset.all.split(':'), G0 = k === 'its' ? PT.ITS : Object.keys(MD).filter(g => MD[g].cat === c), a = r.cfg[k], on = G0.every(g => a.includes(g)); let n = on ? a.filter(g => !G0.includes(g)) : [...new Set([...a, ...G0])]; if (k === 'mgs' && !n.length) n = [G0[0]]; cfg({ [k]: n }); }; });
@@ -148,20 +235,44 @@
   }
   function editSeat(i) { const s = R().seats[i], first = ses.mine()[0] === i; profile(d => { if (d) { const p = { n: d.n, c: d.c, t: d.t, k: d.k }; if (first) { set.me = p; save(); } ses.send({ t: 'prof', i, p }); } if (ses) { screen = 'lobby'; onState(); } }, { n: s.n, c: s.c, t: s.t, k: s.k }); }
   const field = (x, c) => x.b ? `<div class="opt"><button class="sw" role="switch" data-k="${x.k}" aria-checked="${!!c[x.k]}"><span>${x.l}</span><i></i></button>${x.h ? `<small>${x.h}</small>` : ''}</div>` : `<div class="opt"><span class="l">${x.l}</span><div class="seg" data-k="${x.k}">${(x.oo || x.o).map(v => `<button data-v="${v}" aria-pressed="${v === c[x.k]}">${FM[x.f](v)}</button>`).join('')}</div>${x.h ? `<small>${x.h}</small>` : ''}</div>`;
-  const grp = (n, c, only) => { const g = EG().SCHEMA.find(q => q[0] === n); return g[1].filter(x => !only || only.includes(x.k)).map(x => field(x, c)).join(''); };
+  const duracaoParty = c => c.mode === 'corrida' ? 'vol' : c.mode === 'vidas' ? 'vid' : 'rod';
+  const resumoParty = c => {
+    const k = duracaoParty(c), unidade = { vol:'volta', vid:'vida', rod:'rodada' }[k];
+    return c[k]+' '+unidade+(c[k] === 1 ? '' : 's');
+  };
+  const grp = (n, c, only) => {
+    const e = EG(), g = e.SCHEMA.find(q => q[0] === n);
+    return g[1].filter(x => {
+      if (only && !only.includes(x.k)) return false;
+      if (e === PT && ['vol','vid','rod'].includes(x.k)) return x.k === duracaoParty(c);
+      return true;
+    }).map(x => field(x, c)).join('');
+  };
   function tPlayers(r, own, on) {
     const mine = ses.mine(), e = eng(r.g), md = e.modes.find(m => m.k === r.cfg.mode) || e.modes[0], over_ = r.seats.length - e.max;
     const aviso = root.RMCopa.pendencia(r);
     const convite = own && !r.cup ? `<button class="btn s torneio-btn" data-tab="Campeonato">${ic('trophy')}Criar campeonato${ic('caret-right')}</button>` : '';
-    return convite + (aviso ? `<p class="erro">${esc(aviso)}</p>` : '') + (r.cup ? cupBar(r) : `<button class="gb" data-tab="Jogo" style="--c:${e.col}">${ic(e.ic)}<span><b>${e.n}</b><small>${md.n}</small></span>${own ? '<u>Trocar</u>' : ''}</button>`) + r.seats.map((q, i) => `<div class="seat">${av(q)}<span class="nm">${esc(q.n)}${q.u ? `<i class="cta1" title="Tem conta">${ic('seal-check')}</i>` : ''}<small>${q.b ? 'Bot ' + FM.bot(r.cfg.bot).toLowerCase() : mine.includes(i) ? (on || i === mine[0] ? 'Você' : 'Neste aparelho') + (on && q.id === r.own ? ', anfitrião' : '') : q.id === r.own ? 'Anfitrião' : 'Na sala'}${r.cup?.nt ? ' · '+esc(r.cup.nomes[q.eq] || '') : ''}${q.w ? ` · ${q.w} ${q.w > 1 ? 'vitórias' : 'vitória'}` : ''}</small></span>${mine.includes(i) ? `<button class="ib" data-act="prof" data-i="${i}" aria-label="Editar">${ic('pencil-simple')}</button>` : ''}${own && !(q.id === r.own && i === r.seats.findIndex(z => z.id === r.own)) ? `<button class="ib" data-act="kick" data-i="${i}" aria-label="Remover">${ic('x')}</button>` : ''}</div>`).join('') + (e.par && r.seats.length % 2 && over_ < 0 ? `<p class="note">${e.n} é jogado em duplas. Com número ímpar, entra mais um bot.</p>` : '') + (over_ > 0 ? `<p class="note">Neste jogo ${e.max === 2 ? 'jogam 2' : 'jogam até ' + e.max}. Os bots saem primeiro; se ainda sobrar gente, ela assiste e entra na próxima.</p>` : '') + (own && r.seats.length < MAX ? `<div class="row"><button class="btn s" data-act="bot">${ic('robot')}Adicionar bot</button>${on ? '' : `<button class="btn s" data-act="human">${ic('user')}Pessoa aqui</button>`}</div>` : '') + (on ? '<claude-share hidden><button class="btn g s" style="width:100%">Compartilhar esta página</button></claude-share>' + (net && net.kind === 'ws' ? `<button class="btn g s" id="inv">${ic('share-network')}Convidar com link</button>` : '') : '') + (on ? (own ? `<div class="opt"><button class="sw" role="switch" data-act="pub" aria-checked="${!!r.pub}"><span>Aparecer em Salas abertas</span><i></i></button></div>` : '') + `<p class="note">${net && net.kind === 'claude' ? 'Quem vai jogar abre esta mesma página, toca em Jogar online e digita o código. A pessoa precisa ter acesso à página, pelo botão Compartilhar.' : 'Mande o link ou o código de 5 letras. Quem cair pode voltar pelo mesmo aparelho; enquanto isso, um bot segura o lugar.'}</p>` : '') + grp(isM() ? 'Justiça' : 'Bots', r.cfg, ['bot']);
+    const mapa = r.g === 'party' ? `<button class="atalho-mapa" data-tab="Mapa">${ic(PMP.MAPS[r.cfg.pm].ic)}
+      <span>${PMP.MAPS[r.cfg.pm].n}<small>${PMP.MAPS[r.cfg.pm].X.length} casas · ${resumoParty(r.cfg)}</small></span>${ic('caret-right')}</button>` : '';
+    return convite + (aviso ? `<p class="erro">${esc(aviso)}</p>` : '') + (r.cup ? cupBar(r) : `<button class="gb" data-tab="Jogo" style="--c:${e.col}">${ic(e.ic)}<span><b>${e.n}</b><small>${md.n}</small></span>${own ? '<u>Trocar</u>' : ''}</button>`) + mapa + r.seats.map((q, i) => `<div class="seat">${av(q)}<span class="nm">${esc(q.n)}${q.u ? `<i class="cta1" title="Tem conta">${ic('seal-check')}</i>` : ''}<small>${q.b ? 'Bot ' + FM.bot(r.cfg.bot).toLowerCase() : mine.includes(i) ? (on || i === mine[0] ? 'Você' : 'Neste aparelho') + (on && q.id === r.own ? ', anfitrião' : '') : q.id === r.own ? 'Anfitrião' : 'Na sala'}${r.cup?.nt ? ' · '+esc(r.cup.nomes[q.eq] || '') : ''}${q.w ? ` · ${q.w} ${q.w > 1 ? 'vitórias' : 'vitória'}` : ''}</small></span>${mine.includes(i) ? `<button class="ib" data-act="prof" data-i="${i}" aria-label="Editar">${ic('pencil-simple')}</button>` : ''}${own && !(q.id === r.own && i === r.seats.findIndex(z => z.id === r.own)) ? `<button class="ib" data-act="kick" data-i="${i}" aria-label="Remover">${ic('x')}</button>` : ''}</div>`).join('') + (e.par && r.seats.length % 2 && over_ < 0 ? `<p class="note">${e.n} é jogado em duplas. Com número ímpar, entra mais um bot.</p>` : '') + (over_ > 0 ? `<p class="note">Neste jogo ${e.max === 2 ? 'jogam 2' : 'jogam até ' + e.max}. Os bots saem primeiro; se ainda sobrar gente, ela assiste e entra na próxima.</p>` : '') + (own && r.seats.length < MAX ? `<div class="row"><button class="btn s" data-act="bot">${ic('robot')}Adicionar bot</button>${on ? '' : `<button class="btn s" data-act="human">${ic('user')}Pessoa aqui</button>`}</div>` : '') + (on ? '<claude-share hidden><button class="btn g s" style="width:100%">Compartilhar esta página</button></claude-share>' + (net && net.kind === 'ws' ? `<button class="btn g s" id="inv">${ic('share-network')}Convidar com link</button>` : '') : '') + (on ? (own ? `<div class="opt"><button class="sw" role="switch" data-act="pub" aria-checked="${!!r.pub}"><span>Aparecer em Salas abertas</span><i></i></button></div>` : '') + `<p class="note">${net && net.kind === 'claude' ? 'Quem vai jogar abre esta mesma página, toca em Jogar online e digita o código. A pessoa precisa ter acesso à página, pelo botão Compartilhar.' : 'Mande o link ou o código de 5 letras. Quem cair pode voltar pelo mesmo aparelho; enquanto isso, um bot segura o lugar.'}</p>` : '') + grp(isM() ? 'Justiça' : 'Bots', r.cfg, ['bot']);
   }
   const cupBar = r => r.cup.custom ? root.RMCopaView.resumo(r,ses.isOwner(),cupApi()) : `<div class="cup"><h3>Noite de jogos</h3><div>${r.cup.l.map((g, i) => `<span class="${i < r.cup.i ? 'k' : i === r.cup.i ? 'on' : ''}" style="--c:${REG[g].col}">${ic(REG[g].ic)}${REG[g].n}</span>`).join('')}</div><p>5 pontos para o 1º, 3 para o 2º, 2 para o 3º.</p>${ses.isOwner() ? '<button class="btn s" data-cup="0">Cancelar a noite</button>' : ''}</div>`;
   const tGame = (r, own) => `<div class="gg">${SEC.map(([t, L]) => `<h3>${t}</h3>` + L.map(g => { const e = REG[g]; return `<button data-g="${g}" aria-pressed="${g === r.g && !r.cup}" style="--c:${e.col}">${ic(e.ic)}<b>${e.n}</b><small>${e.tag}</small><em>${e.min === e.max ? e.max : e.min + ' a ' + e.max}</em></button>`; }).join('')).join('')}</div>` + (r.cup ? cupBar(r) : own ? `<h3>Noite de jogos</h3><p class="note">Sorteia vários jogos em sequência, em versão rápida. Cada colocação vale pontos e o placar decide quem leva a noite.</p><div class="row"><button class="btn s" data-cup="3">3 jogos</button><button class="btn s" data-cup="5">5 jogos</button><button class="btn s" data-cup="8">8 jogos</button></div>` : '');
-  const tMode = r => { const e = eng(r.g), x = { dupla: ['times'], elim: ['elimK'], meta: ['goal'], chefe: ['boss'], equipes: ['eq'], corrida: ['vol'], vidas: ['vid'] }[r.cfg.mode]; return `<div class="md" data-k="mode">${e.modes.map(m => `<button data-v="${m.k}" aria-pressed="${m.k === r.cfg.mode}" style="--c:${e.col}">${ic(m.ic)}<span><b>${m.n}</b><small>${m.d}</small></span></button>`).join('')}</div>${r.g === 'magnata' && x ? grp('Modo de jogo', r.cfg, x) : r.g === 'party' && x ? grp('Partida', r.cfg, x) : ''}<h3>Estilo de partida</h3><div class="pre">${Object.entries(e.PRESETS).map(([k, p]) => `<button data-pre="${k}" aria-pressed="${same(r.cfg, p.c)}"><b>${p.n}</b><span>${p.d}</span></button>`).join('')}</div>`; };
+  // Os atalhos com mapa e estrelas precisam de um modo com tabuleiro e rodadas.
+  const modoPreset = (c, p) => p.pm && !['festa','equipes'].includes(c.mode) ? 'festa' : c.mode;
+  const tMode = r => { const e = eng(r.g), x = { dupla: ['times'], elim: ['elimK'], meta: ['goal'], chefe: ['boss'], equipes: ['eq'], corrida: ['vol'], vidas: ['vid'] }[r.cfg.mode]; return `<div class="md" data-k="mode">${e.modes.map(m => `<button data-v="${m.k}" aria-pressed="${m.k === r.cfg.mode}" style="--c:${e.col}">${ic(m.ic)}<span><b>${m.n}</b><small>${m.d}</small></span></button>`).join('')}</div>${r.g === 'magnata' && x ? grp('Modo de jogo', r.cfg, x) : r.g === 'party' && x ? grp('Partida', r.cfg, x) : ''}<h3>Estilo de partida</h3><div class="pre">${Object.entries(e.PRESETS).map(([k, p]) => `<button data-pre="${k}" aria-pressed="${same(r.cfg, p.c)}"><b>${p.n}</b><span>${modoPreset(r.cfg,p.c) !== r.cfg.mode ? 'Troca para Festa completa. ' : ''}${p.d}</span></button>`).join('')}</div>`; };
   const chsList = r => E.GAMES.map(g => `<button class="sw" role="switch" data-set="chs:${g}" aria-checked="${r.cfg.chs.includes(g)}"><span>${CH[g]}<br><span class="note" style="font-weight:500">${G.INFO[g][1]}</span></span><i></i></button>`).join(''), tMini = r => `<p class="note">Desligue os que a turma não gosta.</p>${chsList(r)}`;
-  const same = (c, p) => { const d = { ...EG().DEF, ...p }; return Object.keys(d).every(k => ['map', 'names', 'bot', 'mode', 'pm', 'mgs', 'its', 'eq', 'vol', 'vid'].includes(k) || JSON.stringify(d[k]) === JSON.stringify(c[k])); };
+  const same = (c, p) => { if (p.pm && (c.pm !== p.pm || modoPreset(c,p) !== c.mode)) return false; const d = { ...EG().DEF, ...p }; return Object.keys(d).every(k => ['map', 'names', 'bot', 'mode', 'pm', 'mgs', 'its', 'eq', 'vol', 'vid'].includes(k) || JSON.stringify(d[k]) === JSON.stringify(c[k])); };
   const CT = { todos: 'Todos contra todos', fab: 'Provas da fábrica', times: 'Times', um: 'Um contra todos' }, tPMini = r => `<p class="note">${r.cfg.mgs.length} de ${Object.keys(MD).length} ligados. Desligue os que a turma não gosta.</p>` + Object.keys(CT).map(c => `<div class="row" style="align-items:center"><h3>${CT[c]}</h3><button class="btn s" style="flex:none" data-all="mgs:${c}">${Object.keys(MD).filter(g => MD[g].cat === c).every(g => r.cfg.mgs.includes(g)) ? 'Desligar todos' : 'Ligar todos'}</button></div>` + Object.keys(MD).filter(g => MD[g].cat === c).map(g => `<button class="sw" role="switch" data-set="mgs:${g}" aria-checked="${r.cfg.mgs.includes(g)}">${ic(MD[g].ic)}<span>${MD[g].n}${MD[g].min > 2 ? ` <small class="note">a partir de ${MD[g].min}</small>` : ''}<br><span class="note" style="font-weight:500">${MD[g].d}</span></span><i></i></button>`).join('')).join('') + grp('Minijogos', r.cfg), tItens = r => `<p class="note">O que pode aparecer nas casas de presente e nas lojas.</p><button class="btn s" data-all="its:x">${PT.ITS.every(k => r.cfg.its.includes(k)) ? 'Desligar todos' : 'Ligar todos'}</button>` + PT.ITS.map(k => `<button class="sw" role="switch" data-set="its:${k}" aria-checked="${r.cfg.its.includes(k)}">${ic(PT.IT[k].ic)}<span>${PT.IT[k].n} <small class="note">${PT.IT[k].c} moedas</small><br><span class="note" style="font-weight:500">${PT.IT[k].d}</span></span><i></i></button>`).join('') + grp('Itens e pancada', r.cfg);
-  const tMap = (r) => r.g === 'party' ? `<div class="maps" data-k="pm">${PMP.ORDER.map(k => `<button data-v="${k}" aria-pressed="${k === r.cfg.pm}" style="background:${PMP.MAPS[k].col}">${ic(PMP.MAPS[k].ic)}${PMP.MAPS[k].n}</button>`).join('')}</div><h3>${PMP.MAPS[r.cfg.pm].n}</h3><p class="note">${PMP.MAPS[r.cfg.pm].d}</p><p class="note"><b>${PMP.MAPS[r.cfg.pm].hz.n}.</b> ${PMP.MAPS[r.cfg.pm].hz.d}</p><p class="note"><b>${PMP.MAPS[r.cfg.pm].ln[0]}.</b> ${PMP.MAPS[r.cfg.pm].ln[1]}</p>${grp('Tabuleiro', r.cfg)}` : `<div class="maps" data-k="map">${Object.entries(M.MAPS).map(([k, m]) => `<button class="${k}" data-v="${k}" aria-pressed="${k === r.cfg.map}">${ic({ friburgo: 'mountains', rio: 'sun-horizon', mundo: 'globe-hemisphere-west' }[k])}${m.n}</button>`).join('')}</div><h3>${M.MAPS[r.cfg.map].n}</h3><p class="note">${M.MAPS[r.cfg.map].sub}</p>${r.g !== 'magnata' ? '<p class="note">O mapa muda o cenário em volta da mesa e as perguntas do quiz.</p>' : `${E.SCHEMA[1][1].filter(x => x.k === 'size').map(x => field(x, r.cfg)).join('')}<div class="rk">${BD().GI.map(i => [BD().GROUPS[i], i]).map(([g, i]) => `<div style="grid-template-columns:14px 1fr;background:var(--soft)"><i style="background:${M.GROUP_COLORS[i]};width:14px;height:30px;border-radius:5px"></i><span style="font:700 15px/1.3 'Nunito Sans',sans-serif">${g.map(j => esc(E.tileName(r.cfg, j))).join(', ')}</span></div>`).join('')}</div>`}`;
+  function escolherTabuleiro(r) {
+    const m = PMP.MAPS[r.cfg.pm];
+    const duracao = grp('Partida',r.cfg,[duracaoParty(r.cfg)]);
+    return `<div class="mapa-atual" style="--tom:${m.col}">
+      <h3>${ic(m.ic)}${m.n}</h3><p>${m.X.length} casas · ${m.d}</p>
+      <p><b>${m.hz.n}.</b> ${m.hz.d}</p><p><b>${m.ln[0]}.</b> ${m.ln[1]}</p></div>
+      ${duracao}<h3>Tabuleiros</h3>${listaMapas(m.id,false)}${grp('Tabuleiro',r.cfg)}`;
+  }
+  const tMap = (r) => r.g === 'party' ? escolherTabuleiro(r) : `<div class="maps" data-k="map">${Object.entries(M.MAPS).map(([k, m]) => `<button class="${k}" data-v="${k}" aria-pressed="${k === r.cfg.map}">${ic({ friburgo: 'mountains', rio: 'sun-horizon', mundo: 'globe-hemisphere-west' }[k])}${m.n}</button>`).join('')}</div><h3>${M.MAPS[r.cfg.map].n}</h3><p class="note">${M.MAPS[r.cfg.map].sub}</p>${r.g !== 'magnata' ? '<p class="note">O mapa muda o cenário em volta da mesa e as perguntas do quiz.</p>' : `${E.SCHEMA[1][1].filter(x => x.k === 'size').map(x => field(x, r.cfg)).join('')}<div class="rk">${BD().GI.map(i => [BD().GROUPS[i], i]).map(([g, i]) => `<div style="grid-template-columns:14px 1fr;background:var(--soft)"><i style="background:${M.GROUP_COLORS[i]};width:14px;height:30px;border-radius:5px"></i><span style="font:700 15px/1.3 'Nunito Sans',sans-serif">${g.map(j => esc(E.tileName(r.cfg, j))).join(', ')}</span></div>`).join('')}</div>`}`;
   const tRules = r => r.g !== 'magnata' ? EG().SCHEMA.filter(x => x[0] !== 'Bots').map(x => `<h3>${x[0]}</h3>${grp(x[0], r.cfg)}`).join('') : ['Tamanho e duração', 'Dinheiro', 'Construção e compra', 'Dados e movimento', 'Vitória e ritmo', 'Justiça'].map(n => `<h3>${n}</h3>${grp(n, r.cfg, n === 'Justiça' ? ['seat', 'help', 'atk', 'hold'] : null)}`).join('');
   const POS = () => BD().L.map((t, i) => t.t === 's' ? `${Math.floor(i / BD().P) + 1}º lado, casa ${i % BD().P}` : 0).filter(Boolean);
   const tSpec = (r, own) => `<p class="note">Escolha o que existe em cada uma das ${BD().nSpec} casas especiais.</p><div class="sp">${r.cfg.spec.slice(0, BD().nSpec).map((k, i) => `<span class="av" style="background:${M.SPECIAL[k].col}">${ic(M.SPECIAL[k].ic)}</span><select data-sp="${i}" id="sp${i}" aria-label="${POS()[i]}" ${own ? '' : 'disabled'}>${E.SPECS.map(q => `<option value="${q}" ${q === k ? 'selected' : ''}>${POS()[i]}: ${M.SPECIAL[q].n}</option>`).join('')}</select>`).join('')}</div>${[...new Set(r.cfg.spec.slice(0, BD().nSpec))].map(k => `<p class="note"><b>${M.SPECIAL[k].n}.</b> ${M.SPECIAL[k].d}</p>`).join('')}${grp('Casas especiais', r.cfg)}`;
@@ -278,7 +389,9 @@
   let ckL = 0, ckT = 0; setInterval(() => clockTick(), 500);
   function clockTick() { const e = document.querySelector('#ck b'); if (!e || !ses || !ses.G) return; if (F && F.last) { e.textContent = 'Última rodada'; e.parentNode.classList.add('hot'); return; } const ms = ses.host && ses.kind === 'local' ? ses.host.ck : ckL - (performance.now() - ckT), t = Math.max(0, Math.ceil(ms / 1000)); e.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); e.parentNode.classList.toggle('hot', t < 60); }
   const um = (v, u) => String(v) === '1' && u ? u.replace(/^(ponto|voto|ficha|gatilho|pt)s$/, '$1') : u; // 1 ponto, 2 pontos
-  function panel(h, mini) { const p = $('#pan'); p.className = mini ? 'mini' : ''; p.innerHTML = '<div id="tb"><i></i></div>' + h; medir(); return p; }
+  function panel(h, mini) { const p = $('#pan'); p.className = mini ? 'mini' : ''; p.innerHTML = '<div id="tb"><i></i></div>' + h;
+    $('#hud').classList.toggle('mira-ativa', !!$('.mi-live', p));
+    medir(); return p; }
   // área livre para a mesa: com o celular deitado o painel vira uma coluna à direita e o placar outra à esquerda
   const deit = () => innerHeight <= 520 && innerWidth > innerHeight && innerWidth < 1000;
   // botões do canto: em tela baixa eles sobem (em pé) ou descem para baixo do placar (deitado), para nunca cobrir uma casa do tabuleiro
@@ -393,13 +506,32 @@
     const S = V, s = R().seats[i], P = S.pl[i], c = M.MAPS[R().cfg.map].cards, g = E.goals(S, i).sort((a, b) => a.n - b.n)[0];
     modal(`<div class="thd" style="--c:${COLORS[s.c]}"><div class="st">${av(s)}<div><h2>${esc(s.n)}</h2><p style="color:#fff">${P.out ? 'Fora da partida' : 'Patrimônio ' + fmt(E.net(S, i))}</p></div></div></div>${P.out ? '' : `<div class="hs" style="flex-wrap:wrap;max-height:40vh;overflow-y:auto">${E.owned(S, i).map(j => `<button data-j="${j}" style="--c:${BD().L[j].t === 'r' ? '#22b8cf' : M.GROUP_COLORS[BD().L[j].g]}"><b>${esc(tn(j))}</b><small>cobra ${fmt(E.rentOf(S, j))}</small></button>`).join('') || '<p class="note">Ainda sem casas.</p>'}</div>${['passe', 'meia', 'livre'].filter(k => P[k]).map(k => `<p class="note"><b>${c[k][0]}.</b> ${c[k][1].replace('Guarde: ', '')}</p>`).join('')}${g && g.n <= 3 ? `<p class="note">Mais perto da ${{ res: 'vitória dos passeios', line: 'vitória de linha', tri: 'vitória das cores' }[g.how]}. Falta ${g.n < g.miss.length ? g.n + ' de ' : ''}${g.miss.map(j => `<b>${esc(tn(j))}</b>`).join(', ')}.</p>` : ''}`}<button class="btn" data-x>Fechar</button>`, { nofocus: 1 }); $$('[data-j]', ov).forEach(b => { b.onclick = () => tileInfo(+b.dataset.j); });
   }
-  function menu() { modal(`<h2>Partida</h2><div class="log">${logs.slice().reverse().map(([p, t]) => `<div style="--c:${p >= 0 && R().seats[p] ? COLORS[R().seats[p].c] : '#cbbfc8'}">${esc(t)}</div>`).join('')}</div><div class="row"><button class="btn s" id="m1">Ajustes</button><button class="btn s" id="m2">Como jogar</button></div><div class="row"><button class="btn r s" id="m3">Sair da partida</button><button class="btn p s" data-x>Voltar</button></div>`, { nofocus: 1 }); $('#m1').onclick = settings; $('#m2').onclick = () => how(R().g); $('#m3').onclick = () => { const l = ses.kind === 'local'; if (l) { const s = ses; N.store.set('rm_save', { R: s.host.R, G: s.host.G() }); } modal(`<h2>Sair agora?</h2><p>${l ? 'A partida fica salva neste aparelho.' : 'Um bot assume o seu lugar.'}</p><div class="row"><button class="btn r" id="y">Sair</button><button class="btn p" data-x>Ficar</button></div>`); $('#y').onclick = quit; }; }
+  function menu() { modal(`<div class="menu-partida"><h2>Partida</h2>${ampliar}</div><div class="log">${logs.slice().reverse().map(([p, t]) => `<div style="--c:${p >= 0 && R().seats[p] ? COLORS[R().seats[p].c] : '#cbbfc8'}">${esc(t)}</div>`).join('')}</div><div class="row"><button class="btn s" id="m1">Ajustes</button><button class="btn s" id="m2">Como jogar</button></div><div class="row"><button class="btn r s" id="m3">Sair da partida</button><button class="btn p s" data-x>Voltar</button></div>`, { nofocus: 1 }); celular.atualizar(); $('#m1').onclick = settings; $('#m2').onclick = () => how(R().g); $('#m3').onclick = () => { const l = ses.kind === 'local'; if (l) { const s = ses; N.store.set('rm_save', { R: s.host.R, G: s.host.G() }); } modal(`<h2>Sair agora?</h2><p>${l ? 'A partida fica salva neste aparelho.' : 'Um bot assume o seu lugar.'}</p><div class="row"><button class="btn r" id="y">Sair</button><button class="btn p" data-x>Ficar</button></div>`); $('#y').onclick = quit; }; }
 
   // ---------- Partida! ----------
   (async () => {
-    try { await Promise.race([Promise.all([document.fonts.load('40px "Lilita One"', 'Rolê'), document.fonts.load('16px "Nunito Sans"')]), new Promise(r => setTimeout(r, 3500))]); await N.ready; stage = new Stage($('#c'), $('#floats')); stage.quality(set.q); } catch (e) { console.error(e); $('#bootmsg').textContent = 'Este navegador não conseguiu abrir o 3D (WebGL). Tente atualizar ou usar outro.'; return; }
+    if (document.fonts?.load) {
+      const fontes = Promise.all([document.fonts.load('40px "Lilita One"', 'Rolê'), document.fonts.load('16px "Nunito Sans"')]);
+      await Promise.race([fontes.catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+    }
+    await N.ready;
+    try { stage = new Stage($('#c'), $('#floats'), set.q); }
+    catch (e) {
+      console.error(e);
+      $('#boot i').hidden = true;
+      $('#bootmsg').innerHTML = 'O jogo precisa de WebGL 2 para abrir o 3D. Feche outras abas, atualize o navegador e tente novamente.<button class="btn p">Tentar de novo</button>';
+      $('#bootmsg button').onclick = () => location.reload();
+      return;
+    }
+    if (root.ResizeObserver) {
+      const tamanho = new ResizeObserver(() => { if (screen === 'home') menuW(); });
+      tamanho.observe($('#home .sheet'));
+    }
+    addEventListener('online', () => {
+      if (screen === 'home') getNet().then(n => { $('#bRank').hidden = n?.kind !== 'ws'; });
+    });
     home(); root.RM = { stage, get ses() { return ses; }, get V() { return V; }, get F() { return F; }, settle, get run() { return run; }, get view() { return view; }, REG, set }; requestAnimationFrame(() => { const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 450); }); getNet(); { const m = /[?&]sala=([a-z]{5})\b/i.exec(location.search); if (m) { try { history.replaceState(null, '', location.pathname); } catch (e) { } named(() => joinRoom(m[1])); } }
-    addEventListener('resize', () => { if (screen === 'home') menuW(); else if (screen === 'dress') { menuW(); stage.sideN = stage.sideW; stage.topPad = stage.sideW ? 10 : 70; } else if (screen === 'game') { hud(); medir(); } }); document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'game' && ses && ses.G) { V = null; gk = ''; onState(); } });
+    addEventListener('resize', () => { if (screen === 'home') menuW(); else if (screen === 'dress') { menuW(); stage.sideN = stage.sideW; } else if (screen === 'game') { hud(); medir(); } }); document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'game' && ses && ses.G) { V = null; gk = ''; onState(); } });
     addEventListener('keydown', e => { if (e.target.matches && e.target.matches('input,select')) return; if (e.code === 'Space' && $('#roll') && !$('#mg') && ov.hidden && document.activeElement !== $('#roll')) { e.preventDefault(); $('#roll').click(); } });
   })();
 })(self);

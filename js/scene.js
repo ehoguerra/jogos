@@ -20,26 +20,146 @@
   const local = i => { const k = i % P; return k ? [H - K - (k - 0.5), H - K / 2] : [H - K / 2, H - K / 2]; };
   const tileXZ = (i, dx = 0, dz = 0) => { const [x, z] = local(i); return rot(x + dx, z + dz, side(i)); };
 
+  // Safari e WebViews mais antigos podem ter WebGL 2 sem o roundRect do Canvas.
+  // As artes do jogo usam raios circulares, iguais ou um por canto.
+  const proto2d = root.CanvasRenderingContext2D?.prototype;
+  if (proto2d && !proto2d.roundRect) Object.defineProperty(proto2d, 'roundRect', {
+    configurable: true, writable: true,
+    value(x, y, w, h, raio = 0) {
+      const [a, b = a, c = a, d = b] = (Array.isArray(raio) ? raio : [raio]).map(r => Math.min(r, w / 2, h / 2));
+      this.moveTo(x + a, y);
+      this.arcTo(x + w, y, x + w, y + h, b);
+      this.arcTo(x + w, y + h, x, y + h, c);
+      this.arcTo(x, y + h, x, y, d);
+      this.arcTo(x, y, x + w, y, a);
+      this.closePath();
+    },
+  });
+
+  function nivel(q) {
+    if (q === 'baixa') return 0;
+    if (q === 'media') return 1;
+    if (q === 'alta') return 2;
+    const n = root.navigator, mem = n.deviceMemory, cpu = n.hardwareConcurrency;
+    if (mem <= 2 || (n.maxTouchPoints && cpu <= 2)) return 0;
+    return mem <= 4 ? 1 : 2;
+  }
+
+  function renderer(canvas, q) {
+    // Pedir diretamente o perfil leve evita reservar um buffer multiamostrado
+    // no primeiro quadro. Alguns drivers recusam apenas os atributos avançados.
+    const aa = nivel(q) > 0;
+    const gl = canvas.getContext('webgl2', { antialias: aa, powerPreference: aa ? 'high-performance' : 'default' })
+      || canvas.getContext('webgl2', { antialias: false });
+    if (!gl) throw new Error('WebGL 2 indisponível');
+    return new T.WebGLRenderer({ canvas, context: gl });
+  }
+
   class Stage {
-    constructor(canvas, floats) {
+    constructor(canvas, floats, q = 'auto') {
       this.cv = canvas; this.floats = floats; this.anims = new Set(); this.ticks = []; this.q = 1; this.auto = true; this.light = 'dia'; this.follow = 0; this.mode = 'menu'; this.sp = 1; this.panel = 0; this.panelNow = 0; this.topPad = 0; this.inL = this.inR = 0; // colunas reservadas nas laterais (celular deitado)
-      const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+      const r = this.r = renderer(canvas, q); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
       this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(42, 1, 0.5, 120); this.hemi = new T.HemisphereLight('#fff', '#888', 1.6); this.sun = new T.DirectionalLight('#fff', 2.5); const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(2048, 2048); const c = s.camera; c.near = 1; c.far = 46; s.bias = -0.0004; s.normalBias = 0.03; this.scene.add(this.hemi, this.sun, this.sun.target);
       this.az = 0.7; this.tgt = new T.Vector3(0, 0.3, 0); this.dist = 16; this.pit = 0.75; this.u = { az: 0, pit: 0, z: 1 }; this.want = { az: 0.7, pit: 0.75, dist: 16, t: new T.Vector3(0, 0.3, 0) };
-      this.last = performance.now(); this.ft = 16; this.fc = 0; this.pr = Math.min(2, root.devicePixelRatio || 1); this.maxPr = this.pr; this.input(); this.resize(); this.fx(); this.dice3();
+      this.input(); this.quality(q); this.fx(); this.dice3();
       this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
-      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = 1; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = 0; this.shadow(); if (this.tex) this.tex.needsUpdate = true; });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.soltar();
+        else this.retomar();
+      });
+      const aviso = pausado => root.dispatchEvent(new CustomEvent('role-graficos', { detail: { pausado } }));
+      canvas.addEventListener('webglcontextlost', e => {
+        e.preventDefault();
+        this.lost = 1;
+        this.soltar();
+        // Soltar os recursos e os ouvintes da GPU anterior antes que o Three
+        // recrie o contexto. Os dados da cena e as imagens continuam na RAM.
+        const recursos = new Set([this.sky, this.rt, this.sun.shadow.map]);
+        for (const cena of [this.scene, this.ts]) cena?.traverse(o => {
+          recursos.add(o.geometry);
+          if (o.isInstancedMesh) recursos.add(o);
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            recursos.add(m);
+            recursos.add(m?.map);
+          }
+        });
+        recursos.forEach(r => r?.dispose());
+        this.sun.shadow.map = null;
+        aviso(true);
+      });
+      canvas.addEventListener('webglcontextrestored', () => {
+        this.lost = 0;
+        if (this.auto) {
+          this.pr = Math.min(this.pr, 1.5);
+          this.setQ(Math.min(this.q, 1));
+        }
+        this.shadow();
+        if (this.tex) this.tex.needsUpdate = true;
+        this.retomar();
+        this.resize(true);
+        aviso(false);
+      });
     }
     // ---------- Qualidade ----------
-    quality(q) { this.auto = q === 'auto'; const v = { baixa: 0, media: 1, alta: 2, auto: 2 }[q]; this.setQ(v); this.pr = this.maxPr = Math.min(root.devicePixelRatio || 1, [1, 1.5, 2][v]); this.resize(1); }
-    setQ(v) { this.q = v; const on = v > 0; if (this.r.shadowMap.enabled !== on) { this.r.shadowMap.enabled = on; this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } const n = v > 1 ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } } this.shadow(); }
+    retomar() { this.last = performance.now(); this.ft = 16; this.fc = this.elapsed = 0; }
+    quality(q) {
+      this.auto = q === 'auto';
+      const v = nivel(q);
+      this.setQ(v);
+      this.pr = this.maxPr = Math.min(root.devicePixelRatio || 1, [1, 1.5, 2][v]);
+      this.retomar();
+      this.resize(!!this.w);
+    }
+    setQ(v) {
+      this.q = v;
+      const on = v > 0;
+      if (this.r.shadowMap.enabled !== on) {
+        this.r.shadowMap.enabled = on;
+        this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+      }
+      const s = this.sun.shadow, n = v > 1 ? 2048 : 1024;
+      if (s.map && (!on || s.mapSize.x !== n)) { s.map.dispose(); s.map = null; }
+      s.mapSize.set(n, n);
+      this.shadow();
+    }
     adapt(ms) { // ajusta a resolução ao aparelho
-      if (!this.auto || document.hidden) return; this.ft += (Math.min(ms, 120) - this.ft) * 0.06; if (++this.fc < 70) return; this.fc = 0;
-      if (this.ft > 26) { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.35); this.resize(1); } else if (this.q > 0) this.setQ(this.q - 1); else if (this.pr > 0.7) { this.pr -= 0.15; this.resize(1); } }
-      else if (this.ft < 17.5 && this.pr < this.maxPr && this.q === 2) { this.pr = Math.min(this.maxPr, this.pr + 0.15); this.resize(1); }
+      if (!this.auto || document.hidden) return;
+      const dt = Math.min(ms, 120);
+      this.ft += (dt - this.ft) * 0.06;
+      this.elapsed += dt;
+      if (++this.fc < 70 && this.elapsed < 1500) return;
+      this.fc = this.elapsed = 0;
+      // O modo leve já limita os quadros a 30 por segundo. Não confundir o
+      // próprio limitador com uma sobrecarga e borrar a imagem sem necessidade.
+      const anterior = this.pr;
+      if (this.ft > (this.q ? 26 : 46)) {
+        if (this.pr > 1) this.pr = Math.max(1, this.pr - (this.ft > 50 ? 1 : 0.35));
+        else if (this.q > 0) this.setQ(this.q - 1);
+        else this.pr = Math.max(0.7, this.pr - 0.15);
+      } else if (this.ft < (this.q ? 17.5 : 35)) {
+        this.pr = Math.min(this.maxPr, [1, 1.5, 2][this.q], this.pr + 0.15);
+      }
+      if (anterior !== this.pr) this.resize(1);
     }
     shadow() { this.r.shadowMap.needsUpdate = true; }
-    resize(force) { const w = this.cv.clientWidth || 1, h = this.cv.clientHeight || 1; if (!force && w === this.w && h === this.h) return; if (w !== this.w) this.perto(null); this.w = w; this.h = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 46 : 36; this.cam.updateProjectionMatrix(); this.aim(true); if (force && this.last && !this.nq && !this.lost) { this.camera(0); this.r.render(this.scene, this.cam); } } // mudar o tamanho apaga o desenho: fora de um quadro, desenha na hora
+    resize(force) {
+      const w = this.cv.clientWidth, h = this.cv.clientHeight;
+      if ((!w || !h) && this.w) return; // dimensão transitória ao girar ou trocar de aba
+      const mudou = w !== this.w || h !== this.h;
+      if (!force && !mudou) return;
+      if (w !== this.w) { this.soltar(); this.perto(null); }
+      this.w = w || 1; this.h = h || 1;
+      // Tamanho lógico em pixels CSS. Alocar o buffer uma única vez preserva
+      // a posição dos toques ao mudar a resolução ou a orientação.
+      if (!this.lost && (mudou || this.r.getPixelRatio() !== this.pr)) this.r.setDrawingBufferSize(this.w, this.h, this.pr);
+      if (mudou) {
+        this.cam.aspect = this.w / this.h;
+        this.cam.fov = this.w < this.h ? 46 : 36;
+        this.cam.updateProjectionMatrix();
+        this.aim(true);
+      }
+      if (force && !this.nq && !this.lost && !document.hidden) { this.camera(0); this.r.render(this.scene, this.cam); }
+    }
 
     // ---------- Mapa ----------
     setMap(cfg, light) {
@@ -53,7 +173,7 @@
       }
       this.setLight(this.light); this.view = Array(BD.N).fill(''); this.shadow();
     }
-    newWorld() { if (this.world) { this.scene.remove(this.world); this.world.traverse(o => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); if (o.userData.tex) { o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }); } this.ticks = []; this.world = new T.Group(); this.scene.add(this.world); }
+    newWorld() { if (this.world) { this.scene.remove(this.world); this.world.traverse(o => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); if (o.userData.tex) { o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }); } this.tex = this.atlas = this.cell = null; this.ticks = []; this.world = new T.Group(); this.scene.add(this.world); }
     clearTable() { this.lupa = null; this.perto(null); this.onRay = null; this.onDrag = null; this.bob = null; this.tv = this.tvO = this.skin = null; this.sun.shadow.normalBias = 0.03; this.spots([]); if (this.dies) this.dies.forEach(d => { d.m.visible = d.s.visible = false; }); }
     // ---------- Mesa: base dos outros jogos. W x D é o tamanho do tabuleiro ----------
     setTable(cfg, light, W, D, o = {}) {
@@ -95,7 +215,7 @@
         const cor = !(i % P), w = cor ? 1.55 : 0.95, d = 1.55, [lx, lz] = local(i); let r; if (cor) r = [side(i) * cs, chh * 4, cs, cs]; else { r = [(cc % col) * cw, Math.floor(cc / col) * chh, cw, chh]; cc++; } this.cell.push(r);
         for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { const [x, z] = rot(lx + a * w, lz + b * d, side(i)); p.push(x, TOP, z); n.push(0, 1, 0); u.push((r[0] + (a + 0.5) * r[2]) / 2048, 1 - (r[1] + (b + 0.5) * r[3]) / 2048); } const o = i * 4; ix.push(o, o + 2, o + 1, o, o + 3, o + 2);
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: this.tex })); m.receiveShadow = true; this.world.add(m);
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: this.tex })); m.receiveShadow = true; m.userData.tex = 1; this.world.add(m);
     }
     face(i, v) { // v: {o,color,l,rent,fest,off,dim}
       const [X, Y, cW, cH] = this.cell[i], c = this.atlas.getContext('2d'), L = BD.L[i], f = this.atlasS / 2048, cor = !(i % P), W = cor ? 408 : 256, Hh = cor ? 408 : 410, cx = W / 2; c.save(); c.scale(f, f); c.beginPath(); c.rect(X, Y, cW, cH); c.clip(); c.translate(X, Y); c.scale(cW / W, cH / Hh); const own1 = L.t === 's' ? '' : M.place(this.cfg.map, L)[1];
@@ -158,6 +278,7 @@
     }
     thumb(l, c) { // retrato do boneco em PNG, com cache
       const key = [l.t, c, ...(l.k || [])].join(), t = this.th || (this.th = new Map()); if (t.has(key)) return t.get(key); const N = 112, r = this.r;
+      if (this.lost) return 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
       if (!this.ts) { const s = this.ts = new T.Scene(), d = new T.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 5); s.add(new T.HemisphereLight('#ffffff', '#b9a9b6', 2.1), d); this.tm = new T.Mesh(new T.BufferGeometry(), Sc.MAT()); this.tm.rotation.y = 0.38; s.add(this.tm); this.tc = new T.PerspectiveCamera(20, 1, 0.1, 10); this.tc.position.set(0, 0.56, 2.05); this.tc.lookAt(0, 0.325, 0); this.rt = new T.WebGLRenderTarget(N, N, { samples: 4 }); this.lut = new Uint8ClampedArray(256).map((_, i) => { const x = i / 255; return Math.round(255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)); }); }
       this.tm.geometry = Ch.build(l, c); const a = new Uint8Array(N * N * 4), cc = new T.Color(); r.getClearColor(cc); const ca = r.getClearAlpha(); r.setClearColor('#000000', 0); r.setRenderTarget(this.rt); r.clear(); r.render(this.ts, this.tc); r.readRenderTargetPixels(this.rt, 0, 0, N, N, a); r.setRenderTarget(null); r.setClearColor(cc, ca);
       const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), im = g.createImageData(N, N), o = im.data; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = ((N - 1 - y) * N + x) * 4, j = (y * N + x) * 4, al = a[i + 3]; if (!al) continue; for (let k = 0; k < 3; k++) o[j + k] = this.lut[Math.min(255, Math.round(a[i + k] * 255 / al))]; o[j + 3] = al; } g.putImageData(im, 0, 0); const u = cv.toDataURL(); t.set(key, u); if (t.size > 400) t.delete(t.keys().next().value); return u;
@@ -248,6 +369,13 @@
     }
     input() {
       const c = this.cv, P = new Map(); let moved = 0, pd = 0, sx, sy, dg = 0; c.style.touchAction = 'none';
+      this.soltar = () => {
+        if (dg && this.onDrag) this.onDrag(null, 'solta');
+        P.clear();
+        dg = pd = 0;
+        this.ded = null;
+      };
+      c.addEventListener('lostpointercapture', e => { if (P.has(e.pointerId)) this.soltar(); });
       c.addEventListener('pointerdown', e => { P.set(e.pointerId, [e.clientX, e.clientY]); try { c.setPointerCapture(e.pointerId); } catch (x) { } moved = P.size > 1 ? 1 : 0; this.pk = 1; sx = e.clientX; sy = e.clientY; if (dg && P.size > 1 && this.onDrag) this.onDrag(null, 'solta'); /* segundo dedo desiste do arrasto, não confirma */ dg = P.size === 1 && this.tbl && this.onDrag && this.mode !== 'menu' ? this.onDrag(this.rayAt(sx, sy), 'start') : 0; this.ded = null; if (P.size === 2) { const [a, b] = [...P.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
       c.addEventListener('pointermove', e => { const q = P.get(e.pointerId); if (!q) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY; if (Math.hypot(e.clientX - sx, e.clientY - sy) > (e.pointerType === 'mouse' ? 6 : 13)) moved = 1; /* dedo treme mais que mouse */ if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd && !this.pinca((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pd)) this.zoom(pd / d); pd = d; moved = 1; } else if (moved && dg && this.onDrag) { this.ded = [e.clientX, e.clientY]; this.onDrag(this.rayAt(e.clientX, e.clientY), 'move'); } else if (moved && this.zo) this.arrastaMapa(dx, dy); else if (moved) { this.u.az -= dx * 0.006; this.u.pit = Math.max(-0.6, Math.min(0.6, this.u.pit + dy * 0.004)); } });
       const up = e => { if (P.delete(e.pointerId) && !moved && e.type === 'pointerup') { if (this.tbl) { if (this.onRay && this.mode !== 'menu') { const r = this.rayAt(e.clientX, e.clientY); if (e.pointerType === 'mouse' || !this.aproxima(r)) this.onRay(r); } } else { const i = this.pick(e.clientX, e.clientY); if (this.onTile) this.onTile(i); } } pd = 0; this.ded = null; if (dg && this.onDrag) this.onDrag(null, e.type === 'pointerup' ? 'end' : 'solta'); dg = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
@@ -262,7 +390,7 @@
       for (let i = 0; i < BD.N; i++) { const [x, z] = tileXZ(i), o = side(i) % 2, a = i % P ? 0.5 : 0.8, w = o && i % P ? 0.8 : a, d = o && i % P ? a : 0.8; if (Math.abs(p.x - x) <= w && Math.abs(p.z - z) <= d) return i; } return -1;
     }
     loop(now) {
-      requestAnimationFrame(this.loop); if (this.lost || this.stop) return; const ms = now - this.last; if (this.q === 0 && ms < 30) return; this.last = now; this.frame(now, ms);
+      requestAnimationFrame(this.loop); if (this.lost || this.stop || document.hidden) return; const ms = now - this.last; if (ms <= 0 || (this.q === 0 && ms < 30)) return; this.last = now; this.frame(now, ms);
     }
     frame(now, ms) {
       const dt = Math.min(0.05, ms / 1000); this.nq = 1; this.resize(); this.adapt(ms); this.nq = 0;

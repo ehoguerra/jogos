@@ -1,6 +1,6 @@
 {
   "name": "role-de-tabuleiro",
-  "version": "5.4.0",
+  "version": "5.5.0",
   "private": true,
   "description": "Quarenta e cinco jogos 3D com salas online",
   "scripts": {

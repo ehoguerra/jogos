@@ -36,7 +36,21 @@
   const at = (S, n) => { const o = S.ob.find(x => x[0] !== 'ponte' && x[1] === n); return o ? o[0] : MP(S).T[n]; }, owner = (S, n) => { const o = S.ob.find(x => x[0] !== 'ponte' && x[1] === n); return o ? o[2] : -1; };
 
   // ---------- estrelas, itens e vida ----------
-  function newStar(S, old) { const M = MP(S), D = S.pl.map(q => q.out ? 99 : PM.dist(M, 0) && q.pos), ok = i => 'mpis'.includes(M.T[i]) && !S.star.includes(i) && i !== old && !S.ob.some(o => o[1] === i); let c = M.X.map((_, i) => i).filter(i => ok(i) && D.every(q => q === 99 || PM.dist(M, i, S.ob)[q] > 5)); if (!c.length) c = M.X.map((_, i) => i).filter(i => ok(i) && !D.includes(i)); const c2 = c.filter(i => D.filter(q => q !== 99 && PM.dist(M, i, S.ob)[q] < 15).length >= Math.ceil(S.pl.length / 2)); if (c2.length > 1) c = c2; const n = pick(S, c), k = S.star.indexOf(old); if (k >= 0) S.star[k] = n; else S.star.push(n); return n; }
+  function newStar(S, old) {
+    const M = MP(S), pos = alive(S).map(p => S.pl[p].pos);
+    // O índice de uma ponte identifica o projeto, não uma casa ocupada.
+    const livres = M.T.flatMap((t, i) => 'mpis'.includes(t) && !S.star.includes(i) && i !== old &&
+      !S.ob.some(o => o[0] !== 'ponte' && o[1] === i) ? [i] : []);
+    let candidatas = livres.filter(i => pos.every(a => PM.dist(M, i, S.ob)[a] > 5));
+    if (!candidatas.length) candidatas = livres.filter(i => !pos.includes(i));
+    // Em tabuleiro compacto, ainda pode haver oito jogadores e três estrelas.
+    if (!candidatas.length) candidatas = livres;
+    const perto = candidatas.filter(i => pos.filter(a => PM.dist(M, i, S.ob)[a] < 15).length >= Math.ceil(pos.length / 2));
+    const n = pick(S, perto.length > 1 ? perto : candidatas), k = S.star.indexOf(old);
+    if (k >= 0) S.star[k] = n;
+    else S.star.push(n);
+    return n;
+  }
   const starD = (S, i) => Math.min(...S.star.map(s => PM.dist(MP(S), s, S.ob)[i]).concat(999));
   function draw(S, p) { const q = S.pl[p]; if (q.it.length >= 3) return null; let L = S.cfg.its; if (!S.cfg.arm && S.cfg.mode !== 'pancada') L = L.filter(k => !IT[k].w); if (!hasStar(S)) L = L.filter(k => !['carona', 'urubu'].includes(k)); if (!L.length) return null; const last = rankOf(S).indexOf(p) >= S.pl.length - Math.ceil(S.pl.length / 3); const bag = L.flatMap(k => Array(IT[k].c > 10 ? (last ? 3 : 1) : IT[k].c > 6 ? (last ? 5 : 3) : 6).fill(k)), k = pick(S, bag); q.it.push(k); return k; }
   function hurt(S, q, d, by, src) { const t = S.pl[q]; if (S.cfg.mode === 'pancada' && by >= 0) d += 1; if (t.sh) { t.sh = 0; ev(S, 'bloq', q); return 0; } t.hp = Math.max(0, t.hp - d); if (by >= 0) S.pl[by].dm += d; ev(S, 'dano', q, d, by, src); if (t.hp <= 0) knock(S, q, by); return d; }
@@ -235,6 +249,34 @@
   }
   function hazard(S) {
     const h = MP(S).hz, M = MP(S), z = S.hz.z, V = alive(S).filter(p => z.includes(S.pl[p].pos)); ev(S, 'perigo', h.k, V);
+    const efeitos = [];
+    for (const p of V) {
+      const q = S.pl[p];
+      const mover = n => { q.pos = n; ev(S, 'empurra', p, n); };
+      if (h.k === 'mare') {
+        mover(behind(S, q.pos, 2));
+        efeitos.push([p, 'p', give(S, p, -2)]);
+      } else if (h.k === 'espinhos') {
+        hurt(S, p, 1 + q.it.length, -1, 'hz');
+      } else if (h.k === 'gelo') {
+        let n = q.pos;
+        for (let i = 0; i < 3; i++) n = M.nx[n][0];
+        mover(n);
+      } else if (h.k === 'expresso') {
+        // Os dois trechos terminam antes da respectiva plataforma.
+        const estacoes = Object.keys(M.lk).map(Number);
+        mover(estacoes.find(i => i > q.pos) ?? estacoes[0]);
+        efeitos.push([p, 'p', give(S, p, -3)]);
+      } else if (h.k === 'cipos') {
+        const trilha = M.br.find(([, , inicio, n]) => q.pos >= inicio && q.pos < inicio + n);
+        if (!trilha) continue;
+        mover(trilha[0]);
+        const cura = Math.min(2, HP(S) - q.hp);
+        q.hp += cura;
+        efeitos.push([p, 'c', cura]);
+      }
+    }
+    if (efeitos.length) ev(S, 'caem', efeitos);
     if (h.k === 'vento') V.forEach(p => { S.pl[p].pos = behind(S, S.pl[p].pos, 3); ev(S, 'empurra', p, S.pl[p].pos); });
     if (M.id === 'blocos' && S.torres) {
       const perdas = [];
@@ -283,7 +325,7 @@
   // relâmpago: os minijogos de toque dos outros jogos da sala
   function tap(S) { const G = ['reflexo', 'memoria', 'mira', 'conta', 'toque', 'ordem', 'cores', 'crono', 'intruso', 'quiz']; if (!S.H.gs || !S.H.gs.length) S.H.gs = shuffle(S, G.slice()); const g = S.H.gs.pop(); S.ph = { k: 'ch', g, q: g === 'quiz' ? ri(S, QM.MAPS[S.cfg.map].quiz.length) : -1, sd: 1 + ri(S, 99999), by: -1, sim: 1, got: {} }; ev(S, 'ch', g); }
   function endTap(S) { const g = S.ph.got, r = alive(S).sort((a, b) => (g[b] || 0) - (g[a] || 0)), P = PAY(r.length), out = []; r.forEach((p, i) => { const s = Math.round(g[p] || 0), v = i && Math.round(g[r[i - 1]] || 0) === s ? out[i - 1][2] : s > 0 ? P[i] || 1 : 0; S.pl[p].co += v; if (!i && s) S.pl[p].mg++; out.push([p, s, v]); }); ev(S, 'chr', out); S.od = r; nextRound(S); }
-  function nextRound(S) { if (S.win) return; const cap = S.cfg.mode === 'corrida' ? 40 : S.cfg.mode === 'vidas' ? 40 : S.R; if (S.round < cap && !S.last) { S.round++; return round(S); } finish(S); }
+  function nextRound(S) { if (S.win) return; if (S.round < S.R && !S.last) { S.round++; return round(S); } finish(S); }
   function finish(S) {
     if (hasStar(S) && S.cfg.bon) { const K = shuffle(S, Object.keys(BON)); let n = S.cfg.bon; K.forEach(k => { if (!n) return; const m = Math.max(...S.pl.map(q => q[k])), w = S.pl.map((_, i) => i).filter(p => S.pl[p][k] === m); if (m < 1 || w.length > 2) return; n--; w.forEach(p => { S.pl[p].st++; }); ev(S, 'bonus', k, w); }); }
     const r = S.pl.map((_, i) => i).sort((a, b) => tval(S, b) - tval(S, a) || val(S, b) - val(S, a)); win(S, r[0], S.cfg.mode);
@@ -293,17 +335,25 @@
   const E = define({
     id: 'party', n: 'Rolê Party', ic: 'confetti', min: 2, max: 8, tag: 'Tabuleiro 3D, itens e minijogos em tempo real', col: '#e0559a', modes: MODES,
     schema: [
-      ['Partida', [{ k: 'rod', l: 'Rodadas', o: [3, 5, 8, 10, 12, 15, 20, 25], d: 10, f: 'n' }, { k: 'turno', l: 'Ordem das jogadas', o: ['auto', 'fila', 'junto'], d: 'auto', f: 'turno', h: 'Automático: um por vez até 4 pessoas, todos juntos a partir de 5.' }, { k: 'cost', l: 'Preço da estrela', o: [10, 15, 20, 30], d: 20, f: 'moe' }, { k: 'ns', l: 'Estrelas no mapa', o: [0, 1, 2, 3], d: 0, f: 'auto', h: 'Automático: uma até 4 pessoas, duas a partir de 5.' }, { k: 'bon', l: 'Estrelas bônus no fim', o: [0, 1, 2, 3], d: 2, f: 'n', h: 'Sorteadas entre craque, andarilho, brigão, pé-frio, sacoleiro e mestre de obras.' }, { k: 'ini', l: 'Moedas no começo', o: [0, 5, 10, 20, 50], d: 10, f: 'n' }, { k: 'vira', l: 'Reta final em dobro', b: 1, d: 1, h: 'Nas três últimas rodadas, as casas de moeda valem o dobro.' }, { k: 'eq', l: 'Equipes', o: ['dois', 'duo'], d: 'dois', f: 'eq' }, { k: 'vol', l: 'Voltas da corrida', o: [1, 2, 3, 4], d: 2, f: 'n' }, { k: 'vid', l: 'Vidas do último de pé', o: [1, 2, 3, 5], d: 2, f: 'n' }, ...COMMON(15)]],
+      ['Partida', [{ k: 'rod', l: 'Rodadas', o: [3, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50], d: 10, f: 'n' }, { k: 'turno', l: 'Ordem das jogadas', o: ['auto', 'fila', 'junto'], d: 'auto', f: 'turno', h: 'Automático: um por vez até 4 pessoas, todos juntos a partir de 5.' }, { k: 'cost', l: 'Preço da estrela', o: [10, 15, 20, 30], d: 20, f: 'moe' }, { k: 'ns', l: 'Estrelas no mapa', o: [0, 1, 2, 3], d: 0, f: 'auto', h: 'Automático: uma até 4 pessoas, duas a partir de 5.' }, { k: 'bon', l: 'Estrelas bônus no fim', o: [0, 1, 2, 3], d: 2, f: 'n', h: 'Sorteadas entre craque, andarilho, brigão, pé-frio, sacoleiro e mestre de obras.' }, { k: 'ini', l: 'Moedas no começo', o: [0, 5, 10, 20, 50], d: 10, f: 'n' }, { k: 'vira', l: 'Reta final em dobro', b: 1, d: 1, h: 'Nas três últimas rodadas, as casas de moeda valem o dobro.' }, { k: 'eq', l: 'Equipes', o: ['dois', 'duo'], d: 'dois', f: 'eq' }, { k: 'vol', l: 'Voltas da corrida', o: [1, 2, 3, 4], d: 2, f: 'n' }, { k: 'vid', l: 'Vidas do último de pé', o: [1, 2, 3, 5], d: 2, f: 'n' }, ...COMMON(15)]],
       ['Tabuleiro', [
         { k: 'torres', l: 'Torres de blocos', o: ['Nunca', 'Só na Vila', 'Sempre'], d: 'Só na Vila', f: 'n', h: 'Monte uma torre e cobre 2 moedas por andar dos rivais que passarem. Cada um paga uma vez por jogada. Vale só nos modos com tabuleiro.' },
         { k: 'dado', l: 'Dado', o: [6, 8, 10], d: 8, f: 'dado' }, { k: 'hz', l: 'Perigos do mapa', o: [0, 1, 2, 3], d: 2, f: 'freq' }, { k: 'obras', l: 'Obras que mudam o mapa', b: 1, d: 1 }, { k: 'loja', l: 'Lojas', b: 1, d: 1 }, { k: 'duelo', l: 'Casas de duelo', b: 1, d: 1 }]],
       ['Itens e pancada', [{ k: 'arm', l: 'Armas', b: 1, d: 1 }, { k: 'hp', l: 'Vida de cada um', o: [5, 10, 15, 20], d: 10, f: 'n' }, { k: 'kos', l: 'Nocaute rouba estrela', b: 1, d: 0 }, { k: 'iti', l: 'Itens no começo', o: [0, 1, 2, 3], d: 1, f: 'n' }]],
       ['Minijogos', [{ k: 'fq', l: 'Minijogo a cada', o: [1, 2, 3, 0], d: 1, f: 'fq' }, { k: 'ritmo', l: 'Intensidade', o: [0.85, 1, 1.25], d: 1, f: 'ritmo' }, { k: 'expl', l: 'Tempo da explicação', o: [6, 10, 15, 25, 0], d: 15, f: 's', h: 'Começa antes se todo mundo tocar em Pronto. Sem limite: espera todos.' }, { k: 'voto', l: 'Votar no próximo minijogo', b: 1, d: 0 }, { k: 'raio', l: 'Incluir os de toque', b: 1, d: 0, h: 'Quiz, reflexo, memória e os outros minijogos rápidos da sala.' }]],
     ],
-    presets: { construtores: { n: 'Construtores', d: 'Vila dos Blocos, torres e hélice gigante. Oito rodadas.', c: { pm: 'blocos', torres: 'Só na Vila', rod: 8, hz: 3, cost: 15 } }, padrao: { n: 'Padrão', d: '10 rodadas, tudo ligado.', c: {} }, rapida: { n: 'Rapidinha', d: '5 rodadas, estrela a 15.', c: { rod: 5, cost: 15, expl: 10, bon: 1 } }, caos: { n: 'Caos total', d: 'Três estrelas, itens cheios, perigo toda hora.', c: { ns: 3, iti: 3, hz: 3, dado: 10, kos: 1, cost: 15 } }, familia: { n: 'Em família', d: 'Sem armas, minijogos mais calmos.', c: { arm: 0, ritmo: 0.85, hz: 1, expl: 25 } }, longa: { n: 'Festona', d: '20 rodadas.', c: { rod: 20, bon: 3 } } },
+    presets: {
+      farolRapido: { n: 'Volta no Farol', d: '5 rodadas na ilhota, dado de 6 e estrela a 10.', c: { pm: 'farol', rod: 5, cost: 10, dado: 6, bon: 1, expl: 10 } },
+      expedicao: { n: 'Expedição', d: '30 rodadas nas ruínas, duas estrelas e minijogo a cada duas rodadas.', c: { pm: 'selva', rod: 30, ns: 2, dado: 10, fq: 2, bon: 3 } },
+      construtores: { n: 'Construtores', d: 'Vila dos Blocos, torres e hélice gigante. Oito rodadas.', c: { pm: 'blocos', torres: 'Só na Vila', rod: 8, hz: 3, cost: 15 } }, padrao: { n: 'Padrão', d: '10 rodadas, tudo ligado.', c: {} }, rapida: { n: 'Rapidinha', d: '5 rodadas, estrela a 15.', c: { rod: 5, cost: 15, expl: 10, bon: 1 } }, caos: { n: 'Caos total', d: 'Três estrelas, itens cheios, perigo toda hora.', c: { ns: 3, iti: 3, hz: 3, dado: 10, kos: 1, cost: 15 } }, familia: { n: 'Em família', d: 'Sem armas, minijogos mais calmos.', c: { arm: 0, ritmo: 0.85, hz: 1, expl: 25 } }, longa: { n: 'Festona', d: '20 rodadas.', c: { rod: 20, bon: 3 } } },
     dur: { blocos: 1050, pedagio: 950, rodada: 900, final: 1500, vez: 500, andam: e => 700 + 260 * Math.max(...e[1].map(m => m[2].length)), caem: 900, estrela: 2200, nova: 1500, semgrana: 700, item: 1500, dano: 750, bloq: 700, ko: 1700, empurra: 500, arapuca: 900, espinho: 500, liga: 1500, fx: 2000, trombada: 700, comprou: 700, obra: 1700, duelo: 1300, canhao: 1000, aviso: 1500, perigo: 1900, assombra: 1700, voto: 300, br: 300, mg: 300, mgr: 3600, dlr: 2000, vida: 1100, fora: 900, ch: 250, chr: 2100, bonus: 1900, win: 1500, last: 1300 },
     create(S) {
-      const c = S.cfg; S.R = c.mode === 'corrida' || c.mode === 'vidas' ? 40 : c.rod; S.tm = c.mode === 'equipes' ? teams(S, c.eq === 'duo' ? 'duo' : 'metade') : null; S.star = []; S.ob = []; S.tr = []; S.pd = []; S.hz = null; S.fin = 0; S.dl = null; S.mv = null; S.oi = 0; S.lg = ''; S.od = shuffle(S, S.pl.map((_, i) => i));
+      const c = S.cfg;
+      // A corrida acaba na linha de chegada. A margem de segurança comporta
+      // duas vezes o percurso pelo anel externo, com a média do dado escolhido.
+      const corrida = Math.max(40, Math.ceil(MP(S).N * c.vol * 4 / (c.dado + 1)));
+      S.R = c.mode === 'corrida' ? corrida : c.mode === 'vidas' ? 40 : c.rod;
+      S.tm = c.mode === 'equipes' ? teams(S, c.eq === 'duo' ? 'duo' : 'metade') : null; S.star = []; S.ob = []; S.tr = []; S.pd = []; S.hz = null; S.fin = 0; S.dl = null; S.mv = null; S.oi = 0; S.lg = ''; S.od = shuffle(S, S.pl.map((_, i) => i));
       if (board(S) && (c.torres === 'Sempre' || c.torres === 'Só na Vila' && c.pm === 'blocos')) {
         S.torres = S.pl.map(() => null);
         S.pl.forEach(q => { q.bl = 2; });

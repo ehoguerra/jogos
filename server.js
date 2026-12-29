@@ -3,12 +3,46 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { WebSocketServer } = require('ws');
 const { RoomHost, hash } = require('./js/host.js'), contas = require('./contas.js'); contas.inicia();
-const PORT = +process.env.PORT || 8080, ROOT = __dirname, MAX_ROOMS = +process.env.MAX_ROOMS || 500;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-const PUBLIC = /^\/(index\.html|js\/[\w.-]+\.js|vendor\/[\w.-]+\.js|fonts\/[\w.-]+\.woff2|icones\/[\w-]+\.png|manifest\.webmanifest)$/;
-// Versão no endereço de cada .js: a Cloudflare manda o navegador guardar esses arquivos por horas,
-// então, sem isto, quem já abriu o jogo continuaria na versão antiga depois de uma atualização.
-const VER = (h => { for (const d of ['js', 'vendor']) for (const f of fs.readdirSync(path.join(ROOT, d)).sort()) h.update(f).update(fs.readFileSync(path.join(ROOT, d, f))); return h.digest('hex').slice(0, 10); })(require('crypto').createHash('sha256'));
+const PORT = Number(process.env.PORT || 8080), ROOT = __dirname, MAX_ROOMS = +process.env.MAX_ROOMS || 500;
+const { gzipSync } = require('zlib');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+
+// O HTML e o aplicativo offline usam exatamente a mesma versão de JS e CSS.
+// Só os arquivos públicos desta lista vão para o navegador, nunca contas ou salas.
+function site() {
+  const files = ['index.html', 'sw.js', 'manifest.webmanifest', 'celular.css'];
+  for (const [dir, ext] of Object.entries({ js: '.js', vendor: '.js', fonts: '.woff2', icones: '.png' })) {
+    for (const name of fs.readdirSync(path.join(ROOT, dir)).sort()) {
+      if (name.endsWith(ext) && /^[\w.-]+$/.test(name)) files.push(dir + '/' + name);
+    }
+  }
+  const hash = require('crypto').createHash('sha256'), data = new Map();
+  for (const file of files) {
+    const bytes = fs.readFileSync(path.join(ROOT, file));
+    hash.update(file).update(bytes);
+    data.set('/' + file, bytes);
+  }
+  const version = hash.digest('hex').slice(0, 12);
+  const versioned = file => file + '?v=' + version;
+  const urls = ['/', '/manifest.webmanifest', ...files.filter(f => /^(fonts|icones)\//.test(f)).map(f => '/' + f)];
+  const html = String(data.get('/index.html')).replace(/(src|href)="(\/?(?:(?:js|vendor)\/[\w.-]+\.js|celular\.css))"/g, (_, attr, file) => {
+    const url = versioned('/' + file.replace(/^\//, ''));
+    urls.push(url);
+    return attr + '="' + url + '"';
+  });
+  data.set('/index.html', Buffer.from(html));
+  const config = JSON.stringify({ version, urls: [...new Set(urls)] });
+  data.set('/sw.js', Buffer.from("'use strict';\nconst ROLE = " + config + ";\n" + data.get('/sw.js')));
+
+  // Compactar só uma vez por versão poupa dados móveis no primeiro acesso.
+  for (const [url, bytes] of data) {
+    const type = TYPES[path.extname(url)];
+    const gz = type.startsWith('text/') ? gzipSync(bytes) : null;
+    data.set(url, { bytes, type, gz });
+  }
+  return { data, version };
+}
+const web = site();
 const rooms = new Map();
 
 const server = http.createServer((q, r) => {
@@ -17,8 +51,18 @@ const server = http.createServer((q, r) => {
   if (u === '/api/rooms') return r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify([...rooms.values()].filter(x => x.host.R.pub && x.host.R.st === 'lobby' && x.socks.size).slice(0, 30).map(x => ({ c: x.code, m: x.host.R.cfg.map, g: x.host.R.g, n: x.host.R.seats.filter(s => !s.b).length, o: (x.host.R.seats.find(s => s.id === x.host.R.own) || {}).n || '' }))));
   if (contas.http(q, r, u)) return;
   if (u === '/') u = '/index.html';
-  if (!PUBLIC.test(u)) return r.writeHead(404).end('404');
-  fs.readFile(path.join(ROOT, u), (e, b) => { if (e) return r.writeHead(404).end('404'); if (u === '/index.html') b = String(b).replace(/(<script src="(?:js|vendor)\/[\w.-]+\.js)"/g, '$1?v=' + VER + '"'); r.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream', 'cache-control': u.startsWith('/vendor') || u.startsWith('/fonts') ? 'public, max-age=604800' : 'no-cache' }).end(b); });
+  const file = web.data.get(u);
+  if (!file) return r.writeHead(404).end('404');
+  // Uma instalação em andamento não pode misturar arquivos de dois lançamentos.
+  if (q.headers['x-role-version'] && q.headers['x-role-version'] !== web.version) return r.writeHead(412).end();
+  const cached = q.url === u + '?v=' + web.version && u !== '/sw.js' && u !== '/index.html';
+  const compressed = file.gz && /(^|,)\s*gzip\s*(,|$)/i.test(q.headers['accept-encoding'] || '');
+  const body = compressed ? file.gz : file.bytes;
+  r.writeHead(200, {
+    'content-type': file.type, 'content-length': body.length, vary: 'Accept-Encoding',
+    'cache-control': cached ? 'public, max-age=31536000, immutable' : 'no-cache',
+    ...(compressed ? { 'content-encoding': 'gzip' } : {}),
+  }).end(body);
 });
 
 const seatsOf = (room, cid) => { const id = hash(cid); return room.host.R.seats.map((s, i) => s.id === id && !s.b ? i : -1).filter(i => i >= 0); };
@@ -51,6 +95,6 @@ wss.on('connection', ws => {
 });
 setInterval(() => { const now = Date.now(); for (const [c, r] of rooms) { try { r.host.tick(); } catch (e) { if (!r.erro) console.error('sala parada:', r.host.R.g, e); if ((r.erro = (r.erro || 0) + 1) > 20) { r.socks.forEach(s => s.close()); rooms.delete(c); continue; } } for (const [cid, t] of r.left) if (now - t > 6000) { r.left.delete(cid); r.host.leave(hash(cid)); } if (!r.socks.size && now - r.idle > 10 * 60e3) rooms.delete(c); } }, 100);
 setInterval(() => wss.clients.forEach(s => { if (!s.alive) return s.terminate(); s.alive = false; s.ping(); }), 15e3);
-server.listen(PORT, () => console.log('Rolê de Tabuleiro em http://localhost:' + PORT));
+server.listen(PORT, () => console.log('Rolê de Tabuleiro em http://localhost:' + server.address().port));
 
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { contas.fecha(); process.exit(0); });

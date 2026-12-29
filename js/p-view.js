@@ -129,10 +129,10 @@
       get keep() { return V?.ph.k === 'jt'; },
       all: 1, bob: p => pod ? [] : tk[p] ? [tk[p]] : [], unit: () => '', unitC: () => 'moedas', prize: () => '1º ganha 10 moedas.', free() { shut(); const w = document.querySelector('.wipe'); if (w) w.remove(); }, get arena() { return ar; },
       build(S) {
-        V = S; const c = S.cfg, id = c.pm; MP = PM.MAPS[id]; pod = c.mode === 'copa' ? 1 : c.mode === 'vidas' ? 2 : 0; things = {}; stars = []; tb = st.setTable(c, A.light(), 27, 19.5, { bare: 1, none: 1, skin: PS.SK[id] }); B = PS.board(id, tb, st); sg = starGeo(); marks = new T.InstancedMesh(new T.RingGeometry(0.6, 0.98, 28).rotateX(-Math.PI / 2), glow('#ff3b2e', 0.7), 48); marks.count = 0; marks.frustumCulled = false; tb.add(marks); st.sun.shadow.normalBias = 0.05;
+        V = S; const c = S.cfg, id = c.pm; MP = PM.MAPS[id]; pod = c.mode === 'copa' ? 1 : c.mode === 'vidas' ? 2 : 0; things = {}; stars = []; const [largura,profundidade] = MP.area || [27,19.5]; tb = st.setTable(c, A.light(), largura, profundidade, { bare: 1, none: 1, skin: PS.SK[id] }); B = PS.board(id, tb, st); sg = starGeo(); marks = new T.InstancedMesh(new T.RingGeometry(0.6, 0.98, 28).rotateX(-Math.PI / 2), glow('#ff3b2e', 0.7), MP.X.length); marks.count = 0; marks.frustumCulled = false; tb.add(marks); st.sun.shadow.normalBias = 0.05;
         const cv = document.createElement('canvas'); cv.width = cv.height = 128; const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; blk = { cv, tx, m: new T.Mesh(new T.RoundedBoxGeometry(0.95, 0.95, 0.95, 2, 0.12), new T.MeshLambertMaterial({ map: tx, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: 0.25 })) }; { const g = blk.m.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; for (let i = 0; i < P.count; i++) { const n = [N.getX(i), N.getY(i), N.getZ(i)].map(Math.abs), k = n.indexOf(Math.max(...n)), u = k === 0 ? -P.getZ(i) * Math.sign(N.getX(i)) : P.getX(i) * (k === 2 ? Math.sign(N.getZ(i)) : 1), v = k === 1 ? -P.getZ(i) * Math.sign(N.getY(i)) : P.getY(i); U.setXY(i, u / 0.95 + 0.5, v / 0.95 + 0.5); } } blk.m.visible = false; tb.add(blk.m);
         const n = S.pl.length, cs = A.cols(); tk = S.pl.map((_, p) => { const g = st.token(A.look(p), cs[p], TS, 1); g.m.rotation.y = 0.15; tb.add(g); return g; }); cam = { t: [0, 0, 0], az: 0, pit: 0.78, w: 10, d: 6.4, h: 2.4 };
-        if (pod) { cols3 = S.pl.map((_, p) => { const m = new T.Mesh(new T.CylinderGeometry(0.72, 0.78, 1, 26).translate(0, 0.5, 0), new T.MeshLambertMaterial({ color: cs[p] })); m.castShadow = m.receiveShadow = true; m.position.set((p - (n - 1) / 2) * 1.75, 1, 15); tb.add(m); tk[p].position.set(m.position.x, 1.4, 15); return m; }); const k = new Kit(); k.add(new T.RoundedBoxGeometry(n * 1.75 + 1, 0.7, 2.6, 2, 0.2), '#ffffff', 0, 0.62, 15).add(new T.RoundedBoxGeometry(n * 1.75 + 1.3, 0.4, 2.9, 2, 0.15), MP.col, 0, 0.32, 15); tb.add(k.mesh()); st.tv = st.tvO = { t: [0, 2.8, 15], az: 0, pit: 0.2, w: Math.max(8, n * 1.75 + 1.4), d: 1.6, h: 5.6, up: 1 }; } else { st.tvO = { t: [0, 0.6, 0.2], az: 0, pit: 0.94, w: 27, d: 19, h: 2, up: 1 }; st.tv = cam; }
+        if (pod) { cols3 = S.pl.map((_, p) => { const m = new T.Mesh(new T.CylinderGeometry(0.72, 0.78, 1, 26).translate(0, 0.5, 0), new T.MeshLambertMaterial({ color: cs[p] })); m.castShadow = m.receiveShadow = true; m.position.set((p - (n - 1) / 2) * 1.75, 1, 15); tb.add(m); tk[p].position.set(m.position.x, 1.4, 15); return m; }); const k = new Kit(); k.add(new T.RoundedBoxGeometry(n * 1.75 + 1, 0.7, 2.6, 2, 0.2), '#ffffff', 0, 0.62, 15).add(new T.RoundedBoxGeometry(n * 1.75 + 1.3, 0.4, 2.9, 2, 0.15), MP.col, 0, 0.32, 15); tb.add(k.mesh()); st.tv = st.tvO = { t: [0, 2.8, 15], az: 0, pit: 0.2, w: Math.max(8, n * 1.75 + 1.4), d: 1.6, h: 5.6, up: 1 }; } else { st.tvO = { t: [0, 0.6, 0.2], az: 0, pit: 0.94, w: largura, d: profundidade, h: 2, up: 1 }; st.tv = cam; }
         st.ticks.push(dt => { const t = performance.now() / 1000; stars.forEach((s, i) => { s.rotation.y = t * 1.8 + i; if (!s.fly && s.n != null) { const q = MP.X[s.n]; s.position.set(q[0], q[2] + 1.75 + Math.sin(t * 2.4 + i) * 0.13, q[1]); } }); marks.material.opacity = 0.45 + Math.sin(t * 6) * 0.3; if (fp >= 0 && tk[fp] && !pod) { const p = tk[fp].position; cam.t = [p.x, Math.max(p.y > 4 ? p.y * 0.6 : p.y, 0) + 0.6, p.z - 0.2]; } for (const k in things) if (things[k].userData.k === 'canhao' && !things[k].aim) things[k].rotation.y += dt * 0.5; });
       },
       sync(S, now) { V = S; if (ar && !(S.ph.m && S.ph.m.sd === ar.m.sd)) shut(); stack(now); if (!pod) { props(now); if (now && !ar) { const m = A.mine()[0]; look(S.jt ? (m != null ? m : -1) : S.turn, 10); if (fp < 0) wide(); } } if (ar) { ar.S = S; } },
@@ -200,7 +200,20 @@
         if (k === 'duelo') { look(p); X.play('ev'); return A.flash(`<div class="ban vs">${A.av(p)}<div><h2>Duelo!</h2><p>${A.esc(A.nm(p))} contra ${A.esc(A.nm(a))}, valendo ${pl(b, 'moeda', 'moedas')}</p></div>${A.av(a)}</div>`, 1300); }
         if (k === 'canhao') { const m = Object.values(things).find(x => x.userData.k === 'canhao' && x.userData.n === p), s = m ? m.position.clone().add(V3(0, 0.9, 0)) : at(p), t = N3(a).add(V3(0, -0.9, 0)), bl = new T.Mesh(new T.SphereGeometry(0.28, 12, 9), new T.MeshLambertMaterial({ color: '#2f2a3a' })); look(a, 13); if (m) { m.aim = 1; m.rotation.y = Math.atan2(t.x - s.x, t.z - s.z); } A.status(`O canhão de ${A.nm(b)} mirou em ${A.nm(a)}`, b); await W(260); X.play('boom'); st.world.add(bl); await st.anim(420, u => { bl.position.lerpVectors(s, t, u); bl.position.y += Math.sin(u * Math.PI) * 1.8; }); st.world.remove(bl); boom(t); if (m) m.aim = 0; return W(120); }
         if (k === 'aviso') { wide(); X.play('no'); const S = A.now(); if (S && S.hz) V.hz = JSON.parse(JSON.stringify(S.hz)); props(); return A.ban('warning', `Vem aí: ${MP.hz.n}!`, `Na próxima rodada. ${MP.hz.d}`, 1500); }
-        if (k === 'perigo') { wide(); X.play('boom'); V.hz = null; const z = p; A.ban({ vento: 'wind', onda: 'waves', lava: 'fire', fantasma: 'ghost', grav: 'planet', esteira: 'gear-six' }[z], MP.hz.n + '!', a.length ? a.map(q => A.nm(q)).join(', ') + (a.length > 1 ? ' foram pegos.' : ' foi pego.') : z === 'fantasma' ? 'Ele escolhe os mais ricos.' : 'Todo mundo escapou.', 1850); await hazard(z); props(); return; }
+        if (k === 'perigo') {
+          wide();
+          const lugares = V.hz?.z || [], z = p;
+          V.hz = null;
+          X.play(z === 'expresso' || z === 'gelo' ? 'whoosh' : 'boom');
+          const icone = MP.hz.ic || { vento:'wind', onda:'waves', lava:'fire', fantasma:'ghost', grav:'planet', esteira:'gear-six' }[z];
+          const alvos = a.length ? a.map(q => A.nm(q)).join(', ') + (a.length > 1 ? ' foram pegos.' : ' foi pego.') :
+            z === 'fantasma' ? 'Ele escolhe os mais ricos.' : 'Todo mundo escapou.';
+          A.ban(icone, MP.hz.n + '!', alvos, 1850);
+          if (MP.hz.ic) await efeitoTrilha(z, lugares);
+          else await hazard(z);
+          props();
+          return;
+        }
         if (k === 'assombra') { const g = Math.min(V.pl[p].co, a); V.pl[p].co -= g; look(p); if (a) { sum(p, -a); st.coinFly({ v: N3(p) }, { v: N3(p).add(V3(0, 5, 0)) }, a); } X.play('bad'); A.status(`O fantasma levou ${pl(a, 'moeda', 'moedas')} de ${A.nm(p)}`, p); await W(620); if (c != null) { wide(); A.status(`${A.nm(b)} e ${A.nm(c)} trocaram de lugar`, b); await swap(b, c, V.pl[c].pos, V.pl[b].pos); } return stack(); }
         if (k === 'voto') { if (!pod) wide(); return W(280); } if (k === 'br') { const S = A.now(), m = S && S.ph.m; if (m && !(ar && ar.m.sd === m.sd)) await wipe(() => open(S, m)); return; } if (k === 'mg') { if (ar) ar.start(); return; }
         if (k === 'mgr') return result(p, a); if (k === 'dlr') { if (p >= 0) { const v = Math.min(b, V.pl[a].co); V.pl[a].co -= v; V.pl[p].co += v; } X.play('ev'); await A.flash(`<div class="ban">${p >= 0 ? A.av(p) : A.ic('scales')}<div><h2>${p >= 0 ? A.esc(A.nm(p)) + ' venceu o duelo!' : 'Duelo empatado'}</h2><p>${p >= 0 ? `Levou ${pl(b, 'moeda', 'moedas')} de ${A.esc(A.nm(a))}.` : 'Ninguém perde moedas.'}</p></div></div>`, 1800); if (ar) await wipe(shut); return; }
@@ -328,6 +341,57 @@
         A.toast(nome + (x < 0 ? '' : ` Torre de ${A.nm(x)} · pedágio de ${E.tarifa(S, x)} moedas.`));
       }
     }
+    // O efeito percorre apenas a trilha avisada na rodada anterior. Uma malha
+    // instanciada por efeito evita multiplicar as chamadas de desenho no celular.
+    async function efeitoTrilha(tipo, indices) {
+      const trilha = indices.map(at);
+      if (!trilha.length || (tipo === 'expresso' && trilha.length < 2) || matchMedia('(prefers-reduced-motion: reduce)').matches) return A.wait(1300);
+      const trem = tipo === 'expresso', gelo = tipo === 'gelo', agua = tipo === 'mare';
+      const cores = { mare:'#64dfff', gelo:'#cefaff', espinhos:'#ffed9f', cipos:'#93ed69', expresso:'#fff' };
+      const quantidade = trem ? 3 : agua ? 4 : gelo ? 3 : 5;
+      const geo = trem ? new Kit().box(1.6,.85,1.18,'#eece52',0,.57,0)
+        .box(1.63,.37,1.21,'#30205e',0,.69,0).box(1.55,.18,1.08,'#fff',0,1.04,0)
+        .box(.13,.15,.78,'#fff',.8,.36,0).geo()
+        : gelo ? new T.OctahedronGeometry(.35) : agua ? new T.SphereGeometry(.45,8,5)
+        : tipo === 'cipos' ? new T.TorusGeometry(.51,.07,5,12) : new T.ConeGeometry(.2,1.55,6);
+      const mat = new T.MeshLambertMaterial({ color:cores[tipo], vertexColors:trem });
+      const mesh = new T.InstancedMesh(geo,mat,trem ? quantidade : quantidade*trilha.length);
+      mesh.frustumCulled = false;
+      const o = new T.Object3D();
+      st.world.add(mesh);
+      try {
+        await st.anim(1450, u => {
+          for (let i = 0; i < mesh.count; i++) {
+            const a = i % quantidade, j = Math.floor(i / quantidade), p = trilha[j];
+            const fase = a * TAU / quantidade, s = Math.sin(Math.PI * u);
+            if (trem) {
+              const pos = u * (trilha.length + 1) - a * .85;
+              const t = Math.min(trilha.length-2,Math.max(0,Math.floor(pos)));
+              const inicio = trilha[t], fim = trilha[t+1];
+              o.position.lerpVectors(inicio,fim,pos-t);
+              o.rotation.set(0,Math.atan2(inicio.z-fim.z,fim.x-inicio.x),0);
+              o.scale.setScalar(Math.max(0,Math.min(1,pos+1,trilha.length-pos)));
+            } else if (tipo === 'cipos') {
+              o.position.set(p.x + Math.sin(fase+u*6)*.22,p.y+.12+s*(.45*a+.3),p.z);
+              o.rotation.set(1.57,.15*Math.cos(fase+u*10),0);
+              o.scale.setScalar((1.3-a*.11)*s);
+            } else {
+              const r = agua ? .6 : .48;
+              const h = agua ? .2 + .6*Math.sin(j+u*9+fase) : gelo ? .9+Math.sin(u*8+fase)*.55 : .6;
+              o.position.set(p.x + r*Math.cos(fase), p.y + s*(h+.42), p.z + r*Math.sin(fase));
+              o.scale.set(s, s*(gelo ? 2 : 1), s);
+              o.rotation.set(0,fase,(gelo ? .35 : .6)*s);
+            }
+            o.updateMatrix();
+            mesh.setMatrixAt(i,o.matrix);
+          }
+          mesh.instanceMatrix.needsUpdate = true;
+        });
+      } finally {
+        st.world.remove(mesh);
+        mesh.dispose(); geo.dispose(); mat.dispose();
+      }
+    }
     async function hazard(z) {
       const o = new T.Object3D(); if (z === 'lava') { const L = Array.from({ length: 10 }, (_, i) => [mesh('mina', 0.01), i]); L.forEach(([m]) => { m.geometry = geo.rk = geo.rk || new Kit().ico(0.5, '#5b2f2a', 0, 0, 0).ico(0.36, '#ff8a3c', 0.12, 0.12, 0.1).geo(); m.scale.setScalar(1.1); }); const t = L.map((_, i) => at((i * 7 + 3) % MP.X.length)), s = V3(-0.5, 4, 0.2); await st.anim(1100, u => L.forEach(([m, i]) => { m.position.lerpVectors(s, t[i], u); m.position.y += Math.sin(u * Math.PI) * 6; m.rotation.x = u * 9 + i; })); L.forEach(([m]) => { st.puff({ v: m.position }); kill(m); }); return A.wait(500); }
       if (z === 'onda') { const m = new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 26, 14, 1, false).rotateZ(Math.PI / 2), new T.MeshLambertMaterial({ color: '#4cc3ea', transparent: true, opacity: 0.8 })); st.world.add(m); await st.anim(1500, u => { m.position.set(0, -0.6 + Math.sin(u * Math.PI) * 1, 15 - Math.sin(u * Math.PI) * 9.5); m.rotation.x = -u * 6; }); st.world.remove(m); return; }
@@ -336,6 +400,7 @@
     }
   };
   HOWTO.party = [['dice-five', 'Ande pelo tabuleiro', 'Use um item, role o dado e escolha o caminho nas bifurcações. Azul dá moedas, vermelha tira, presente dá item.'], ['stack', 'Torres de blocos', 'Na Vila, use um bloco no lugar do item. Erga, mova ou aumente sua torre até três andares. Rivais pagam duas moedas por andar na primeira torre do caminho.'],
+    ['map-trifold', 'Escolha o percurso', 'Na aba Mapa, compare os trajetos e ajuste as rodadas. A área marcada em vermelho mostra onde o evento vai acontecer na próxima rodada.'],
     ['hammer', 'Desmonte a concorrência', 'Quebre um andar rival até seis casas à frente para ganhar duas moedas. Ou use o bloco para andar mais duas casas. Você ganha outro a cada duas rodadas, até três.'],
     ['star', 'Compre estrelas', 'Passou pela estrela com moedas, é sua. Ela muda de lugar. Quem tiver mais no fim vence.'], ['hand-fist', 'Itens e nocaute', 'Luva, rojão, bigorna, torta-bomba e outros. Zerou a vida: perde moedas e volta para uma casa de cura.'], ['game-controller', 'Minijogos em tempo real', `São ${MM.ORD.length} provas. No celular, alavanca na esquerda e botões na direita. No teclado, WASD ou setas, Espaço e E. Controle também funciona.`]];
 })(self);

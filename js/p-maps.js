@@ -2,6 +2,10 @@
    Só dados e geometria; as regras (p-board.js) e o cenário (p-view.js) leem daqui. */
 (function (root) {
   'use strict';
+  // Para mapas simétricos basta desenhar metade do percurso.
+  const volta = metade => metade.concat(metade.map(([x, z, y]) => [-x, -z, y]));
+  const faixa = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  const trecho = (inicio, n) => faixa(n, i => inicio + i);
   // casas: m ganha, p perde, i item, l loja, e ligação do mapa, s surpresa, d duelo, x espinho, o obra, c cura, g largada
   const RAW = {
     serra: { n: 'Serra', d: 'Montanha, teleférico e ventania na crista.', ic: 'mountains', col: '#3e8f57', lk: ['Teleférico', 'O bondinho leva você ao outro lado da serra.'],
@@ -48,6 +52,82 @@
       ],
       lp: [[12, 29]], sl: [[[11, -1.1], [4.4, -1.1]], [[-11, 1.1], [-4.4, 1.1]]],
     },
+    farol: {
+      n: 'Ponta do Farol', d: 'Ilhota compacta com uma passarela sobre a água e maré alta.', ic: 'lighthouse', col: '#087e98',
+      area: [17, 13], grade: true,
+      lk: ['Balsa', 'Atravesse a enseada de um píer ao outro.'],
+      hz: { k: 'mare', n: 'Maré alta', ic: 'waves', d: 'A correnteza leva até 2 moedas e empurra 2 casas para trás.',
+        z: [trecho(2, 4), trecho(9, 4)] },
+      main: volta([[-4.6, 4, 0], [-2.3, 4.7, 0], [0, 5, 0], [2.3, 4.7, 0], [4.6, 4, 0],
+        [6.3, 2.3, .25], [7, 0, .45], [6.3, -2.3, .25]]),
+      t: 'gmimlpmesmodiecm',
+      br: [{ a: [7, 0], b: [-7, 0], p: [[4.2, .9, .6], [1.4, 1.25, .72], [-1.4, 1.25, .72], [-4.2, .9, .6]], t: 'mxim' }],
+      lp: [[7, 13]], sl: [[[2.3, 4.7], [1.4, 1.25]], [[-2.3, 4.7], [-1.4, 1.25]]],
+    },
+    cacto: {
+      n: 'Vale dos Cactos', d: 'Cruze as dunas pelo oásis. Viajar com a mochila cheia tem seu risco.', ic: 'cactus', col: '#b85220',
+      area: [21, 15], grade: true,
+      lk: ['Redemoinho', 'Um redemoinho de areia leva você até a outra duna.'],
+      hz: { k: 'espinhos', n: 'Rajada de espinhos', ic: 'cactus', d: 'Você perde 1 de vida e mais 1 por item na mochila.', rnd: 6 },
+      main: volta([[-6, 5, 0], [-3, 5.6, .15], [0, 5.2, .3], [3, 5.6, .15], [6, 5, 0],
+        [8.2, 4, .4], [9, 2, .8], [8.45, 0, 1.2], [9, -2, .8], [8.2, -4, .4]]),
+      t: 'gimomempdl' + 'xmsoiecmmx',
+      br: [
+        { a: [3, 5.6], b: [3, -5.6], p: [[4.5, 2.8, .6], [3.4, 0, .95], [4.5, -2.8, .6]], t: 'xci' },
+        { a: [-3, -5.6], b: [-3, 5.6], p: [[-4.5, -2.8, .6], [-3.4, 0, .95], [-4.5, 2.8, .6]], t: 'sim' },
+      ],
+      lp: [[5, 15]], sl: [[[9, -1.35], [3.4, 0]], [[-9, 1.35], [-3.4, 0]]],
+    },
+    gelo: {
+      n: 'Lago de Cristal', d: 'Duas passagens sobre o lago e trechos de gelo que lançam você adiante.', ic: 'snowflake', col: '#3277ba',
+      area: [25, 18], grade: true,
+      lk: ['Gruta de gelo', 'Uma rampa de gelo liga as duas margens do lago.'],
+      hz: { k: 'gelo', n: 'Pista de gelo', ic: 'snowflake', d: 'Deslize 3 casas para a frente sem coletar nada.',
+        z: [trecho(2, 7), trecho(14, 7), trecho(26, 10)] },
+      main: volta([[-8.25, 7.2, .5], [-5.5, 7.5, .15], [-2.75, 6.8, 0], [0, 7.3, .5], [2.75, 6.8, 0],
+        [5.5, 7.5, .15], [8.25, 7.2, .5], [10.4, 5.6, .9], [11, 3.3, .55], [10.7, 1.05, .2],
+        [10, -1.4, 0], [11, -3.7, .2], [10.5, -5.9, .65]]),
+      t: 'gimoimpsmeclm' + 'moimxdlmespim',
+      br: [
+        { a: [5.5, 7.5], b: [2.75, -6.8], p: [[4, 5, .1], [3.3, 2.5, 0], [4.8, .3, 0], [5, -2.1, 0], [3.5, -4.3, 0]], t: 'mxisd' },
+        { a: [-5.5, -7.5], b: [-2.75, 6.8], p: [[-4, -5, .1], [-3.3, -2.5, 0], [-4.8, -.3, 0], [-5, 2.1, 0], [-3.5, 4.3, 0]], t: 'imocm' },
+      ],
+      lp: [[9, 21]], sl: [[[10, -1.4], [5, -2.1]], [[-10, 1.4], [-5, 2.1]]],
+    },
+    metro: {
+      n: 'Metrô da Meia-Noite', d: 'Três linhas elevadas e um trem expresso que cobra passagem.', ic: 'train', col: '#5044b3',
+      area: [30, 23], grade: true,
+      lk: ['Linha circular', 'Troque de plataforma e atravesse a cidade.'],
+      hz: { k: 'expresso', n: 'Último trem', ic: 'train', d: 'O trem leva você até a próxima estação e cobra até 3 moedas.',
+        z: [trecho(5, 9), trecho(25, 9)] },
+      main: volta([...faixa(12, i => [(i - 6) * 2.25, 10.125, 0]), ...faixa(9, i => [13.5, 10.125 - i * 2.25, 0])]),
+      t: 'gmimmopislmimpexsmcdm' + 'mompilmsmoxsmeipmoicm',
+      br: [
+        { a: [6.75, 10], b: [6.75, -10], p: faixa(6, i => [6.75, 7.25 - 2.9 * i, .5 * Math.min(i + 1, 6 - i)]), t: 'mioxdm' },
+        { a: [-6.75, -10], b: [-6.75, 10], p: faixa(6, i => [-6.75, -7.25 + 2.9 * i, .5 * Math.min(i + 1, 6 - i)]), t: 'mpmcis' },
+        { a: [0, 10], b: [0, -10], p: [[1.1, 7.5, .4], [2.9, 4.5, .8], [3.4, 1.5, 1.2], [3.4, -1.5, 1.2], [2.9, -4.5, .8], [1.1, -7.5, .4]], t: 'xmsmli' },
+      ],
+      lp: [[14, 34]], sl: [[[13.5, 1.125], [6.75, 1.45]], [[-13.5, -1.125], [-6.75, -1.45]]],
+    },
+    selva: {
+      n: 'Ruínas da Selva', d: 'Explore quatro trilhas entre ruínas, pontes e cipós vivos.', ic: 'tree-palm', col: '#137550',
+      area: [34, 25], grade: true,
+      lk: ['Galeria das ruínas', 'Entre no templo e saia na outra extremidade da mata.'],
+      hz: { k: 'cipos', n: 'Cipós vivos', ic: 'plant', d: 'Volte ao início da trilha marcada e recupere até 2 de vida.',
+        z: faixa(4, i => trecho(48 + i * 7, 7)) },
+      main: volta([
+        ...faixa(14, i => [(i - 7) * 2.2, 10.5 + .5 * Math.cos(i * Math.PI / 2), .25 * (1 - Math.cos(i * Math.PI / 3))]),
+        ...faixa(10, i => [15 + .4 * Math.cos(i * Math.PI / 2), 11 - i * 2.2, .6 * (1 - Math.cos(i * Math.PI / 5))]),
+      ]),
+      t: 'gmmiolsmmpixmi' + 'msomeiclpd' + 'mxmpimlosmmxmi' + 'mopmeixmsd',
+      br: [11, 4.4, -4.4, -11].map((x, j) => {
+        const s = Math.sign(x);
+        return { a: [x, s * 11], b: [x, -s * 11], t: ['msomxid', 'xipmsml', 'moixmsm', 'pmcxims'][j],
+          p: faixa(7, i => [x + s * Math.sin(i * 1.8), s * (7.8 - i * 2.6), (.5 + (j % 3 ? .3 : 0)) * Math.min(i + 1, 7 - i)]) };
+      }),
+      lp: [[18, 42]],
+      sl: [[[15, 0], [11, 0]], [[-15, 0], [-11, 0]], [[0, 10], [4, 2.6]], [[0, -10], [-4, -2.6]]],
+    },
   };
   const h3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // curva suave pelos pontos, dividida em passos iguais
@@ -63,12 +143,12 @@
     // pontes que só existem depois da obra
     const sl = r.sl.map(([a, b]) => [near(a, N), (() => { let k = N; for (let i = N; i < X.length; i++) if (h3(X[i], b) < h3(X[k], b)) k = i; return k; })()]);
     const lk = {}; r.lp.forEach(([a, b]) => { lk[a] = b; lk[b] = a; });
-    MAPS[id] = { id, n: r.n, d: r.d, ic: r.ic, col: r.col, X, T, nx, N, br, sl, lk, ln: r.lk, hz: r.hz };
+    MAPS[id] = { id, n: r.n, d: r.d, ic: r.ic, col: r.col, X, T, nx, N, br, sl, lk, ln: r.lk, hz: r.hz, area: r.area || [27, 19.5] };
   }
   // caminhos com as pontes prontas
   const next = (M, i, ob) => { let a = M.nx[i]; if (ob) for (const o of ob) if (o[0] === 'ponte' && M.sl[o[1]][0] === i) a = a.concat(M.sl[o[1]][1]); return a; };
   // casas até cada destino, andando para a frente
-  const memo = {}; function dist(M, to, ob) { const k = M.id + to + '|' + (ob || []).filter(o => o[0] === 'ponte').map(o => o[1]).join(); if (memo[k]) return memo[k]; const n = M.X.length, D = Array(n).fill(999), Q = [to], P = Array.from({ length: n }, () => []); for (let i = 0; i < n; i++) next(M, i, ob).forEach(j => P[j].push(i)); D[to] = 0; while (Q.length) { const c = Q.shift(); P[c].forEach(p => { if (D[p] === 999) { D[p] = D[c] + 1; Q.push(p); } }); } return memo[k] = D; }
+  const memo = {}; function dist(M, to, ob) { const k = M.id + to + '|' + (ob || []).filter(o => o[0] === 'ponte').map(o => o[1]).sort().join(); if (memo[k]) return memo[k]; const n = M.X.length, D = Array(n).fill(999), Q = [to], P = Array.from({ length: n }, () => []); for (let i = 0; i < n; i++) next(M, i, ob).forEach(j => P[j].push(i)); D[to] = 0; while (Q.length) { const c = Q.shift(); P[c].forEach(p => { if (D[p] === 999) { D[p] = D[c] + 1; Q.push(p); } }); } return memo[k] = D; }
   const X = { MAPS, ORDER, next, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = X; else root.RMPMaps = X;
 })(typeof self !== 'undefined' ? self : this);

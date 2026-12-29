@@ -52,6 +52,28 @@ Quarenta e cinco jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo apar
 
 Sobrou gente além do limite do jogo? Assiste e entra na próxima.
 
+## No celular
+
+- Abra o jogo no navegador e toque em **Instalar**. No Android, confirme o convite ou procure **Instalar aplicativo** no menu do navegador. No iPhone, abra no Safari e escolha **Compartilhar → Adicionar à Tela de Início**. Ative **Abrir como App** se essa opção aparecer.
+- Use **Tela cheia** no início, na sala, em **Ajustes** ou no menu da partida. Se o navegador limitar a tela cheia, abra o jogo pelo ícone do aplicativo instalado.
+- A sala sugere quando virar o aparelho de lado ou voltar para a vertical. Você pode dispensar o aviso ou desativar **Dicas de rotação** em **Ajustes**.
+- Para jogar sem internet, entre uma vez com conexão e aguarde **Jogos locais disponíveis sem internet** em **Ajustes**. Dá para jogar com bots ou no mesmo aparelho. Salas online, contas e ranking precisam de conexão.
+- O jogo requer WebGL 2. A qualidade automática reduz o trabalho gráfico em aparelhos com menos memória. Se o jogo estiver lento, escolha **Leve** em **Ajustes**.
+
+## Mapas do Rolê Party
+
+Na tela inicial, escolha **Rolê Party** e toque no nome do mapa para comparar os 12 traçados por tamanho. Na sala, abra **Mapa** para consultar o atalho e o efeito especial de cada tabuleiro. A tabela mostra os cinco novos mapas.
+
+| Mapa | Casas | O que acontece na área marcada | Link direto |
+|---|---:|---|---|
+| Ponta do Farol | 20 | A maré empurra você duas casas para trás e leva até duas moedas. | `/?jogo=party&mapa=farol` |
+| Vale dos Cactos | 26 | Os espinhos tiram um ponto de vida e mais um por item na mochila. | `/?jogo=party&mapa=cacto` |
+| Lago de Cristal | 36 | Você desliza três casas para a frente sem coletar nada. | `/?jogo=party&mapa=gelo` |
+| Metrô da Meia-Noite | 60 | O último trem leva você até a próxima estação e cobra até três moedas. | `/?jogo=party&mapa=metro` |
+| Ruínas da Selva | 76 | Os cipós levam você ao início da trilha e devolvem até dois pontos de vida. | `/?jogo=party&mapa=selva` |
+
+Em **Mapa** ou **Regras**, escolha de 3 a 50 rodadas, incluindo as novas opções de 30, 40 e 50. **Corrida maluca** usa voltas e **Último de pé** usa vidas. Para começar com regras prontas, abra **Modo** e escolha **Volta no Farol** (5 rodadas, estrela por 10 moedas) ou **Expedição** (30 rodadas nas ruínas, duas estrelas no mapa e um minijogo a cada duas rodadas).
+
 ## Campeonatos
 
 1. Abra uma sala local ou online e toque em **Criar campeonato** na aba **Jogadores**.
@@ -102,6 +124,8 @@ docker compose up -d --build
 ```
 
 Quem abrir o endereço cria uma sala, manda o link de convite (`/?sala=abcde`) ou o código de 5 letras e joga. As salas vivem na memória do processo e somem depois de 10 minutos vazias.
+
+Para instalar o aplicativo e usar o modo offline, sirva a página na raiz do domínio por **HTTPS** ou use `localhost` em desenvolvimento. O servidor prepara os arquivos públicos e a versão do cache ao iniciar. Reinicie o processo após alterar os arquivos. Para ativar uma atualização já baixada, feche todas as abas do jogo e abra-o novamente.
 
 Atrás de proxy, libere o upgrade de WebSocket em `/ws`. No Nginx:
 
@@ -159,7 +183,7 @@ docker compose exec role-magnata node contas.js senha "Apelido da pessoa"   # mo
 | `js/copa.js`, `js/v-copa.js` | Configuração, validação, pontuação e classificação dos campeonatos. |
 | `js/g-coop.js`, `js/c-*.js`, `js/v-coop.js` | Motor comum, quatro jogos cooperativos e interface de toque. A sala calcula movimentos, ações e prazos a cada décimo de segundo. |
 | `js/b-scene.js` | Cenários e animação das luvas de Briga de Mola. |
-| `js/p-maps.js`, `js/p-board.js` | Os sete tabuleiros do Rolê Party e as regras, itens, obras e bots. |
+| `js/p-maps.js`, `js/p-board.js` | Os doze tabuleiros do Rolê Party e as regras, itens, obras e bots. |
 | `js/p-scene.js`, `js/p-arena.js`, `js/p-view.js` | Rolê Party: cenários, arenas, controles e telas. |
 | `js/views2.js`, `js/v-pool.js` | O mesmo para os jogos novos; `v-pool.js` cuida da sinuca. |
 | `js/views.js` | Tabuleiro 3D, animações e jogadas na tela de cada um dos sete. |
@@ -169,7 +193,9 @@ docker compose exec role-magnata node contas.js senha "Apelido da pessoa"   # mo
 | `js/chars.js` | Bonecos, skins e acessórios. |
 | `js/scenery.js`, `js/scene.js` | Maquetes, câmera, dados e efeitos. |
 | `js/ui.js`, `js/games.js`, `js/sfx.js` | Interface, minijogos e som. |
-| `js/celular.js` | Cuidados de celular: tela acesa na partida, som que volta depois de uma ligação, página no lugar quando o teclado fecha. |
+| `js/celular.js` | Instalação, tela cheia, dicas de rotação, teclado, tela acesa e retomada do som. |
+| `celular.css`, `js/compacto.js` | Layout da sala, controles e placares em telas pequenas, áreas seguras e seletor de mapas. |
+| `sw.js` | Cache dos arquivos públicos para partidas locais sem conexão. O servidor fornece a lista com a versão de cada arquivo. |
 | `manifest.webmanifest`, `icones/` | Para pôr o jogo na tela de início do celular e abrir sem as barras do navegador. |
 | `server.js` | Página + WebSocket. No servidor próprio é ele quem sorteia os dados e valida as jogadas. |
 
