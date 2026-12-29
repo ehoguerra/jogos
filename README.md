@@ -1,9 +1,13 @@
 # Rolê de Tabuleiro
 
-Trinta e seis jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e salas online. A sala é a mesma para todos: dá para trocar de jogo sem ninguém sair, ou montar uma "Noite de jogos" com placar.
+Quarenta jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelho e salas online. A sala é a mesma para todos: dá para trocar de jogo sem ninguém sair, ou montar uma "Noite de jogos" com placar.
 
 | Jogo | Pessoas | Modos |
 |---|---|---|
+| Arena Neon | 2 a 8 | Circuito, Ricochete, Órbita, Sem chão |
+| Mira Relâmpago | 2 a 8 | Circuito, Precisão, Turbo |
+| Pane na Fábrica | 2 a 8 | Turno, Turbo |
+| Reinos de Bolso | 2 | Terras fixas, Terras em giro |
 | Rolê Party | 2 a 8 | Festa completa, Equipes, Pancadaria, Corrida maluca, Copa dos minijogos, Último de pé |
 | Cobaias (estilo party de laboratório: 13 provas em tempo real) | 2 a 8 | Turno completo, Último vivo, Vingança, Equipes |
 | Magnata | 2 a 8 | Clássico, Duplas, Eliminação, Corrida do milhão, Caos, Contra o chefão |
@@ -42,6 +46,15 @@ Trinta e seis jogos 3D no navegador, para 2 a 8 pessoas, com bots, mesmo aparelh
 | Bingo | 2 a 8 | Linha, Cartela cheia, Festa |
 
 Sobrou gente além do limite do jogo? Assiste e entra na próxima.
+
+## Novos jogos
+
+O filtro **Novos** reúne os quatro jogos. Também dá para abrir cada um pelo endereço da página com o parâmetro `jogo`. Todos têm bots e entram na Noite de Jogos.
+
+- **Arena Neon** (`/?jogo=neon`) reúne duelos e partidas de até oito pessoas em tempo real. Segure **Atirar** para disparar contra o rival mais próximo e pule para desviar. No teclado, use WASD, E e Espaço. A segunda pessoa usa as setas, Shift direito e Enter. No Ricochete, acertar depois de quicar vale o dobro. Em Órbita, dispute o círculo dourado. Em Sem chão, fique na ilha que encolhe. As três provas também entram no Rolê Party.
+- **Mira Relâmpago** (`/?jogo=mira`) é um desafio de tiro em primeira pessoa por turnos. Toque ou clique nos alvos móveis. O centro e os discos dourados dão bônus. A cada seis tiros, o lançador recarrega. Todos enfrentam o mesmo percurso na série.
+- **Pane na Fábrica** (`/?jogo=pane`) tem quatro provas contra o relógio. Controle a pressão, ligue os fios, confira as peças da esteira e acenda as luzes do robô. Na sala online, todos jogam ao mesmo tempo. No mesmo aparelho, cada pessoa tem seu próprio tempo.
+- **Reinos de Bolso** (`/?jogo=reinos`) é um duelo com 12 criaturas originais. Cada pessoa escolhe em segredo uma carta e uma das três rotas. Combinar o terreno e a criatura dá um ponto extra de ataque. O ataque de uma rota livre atinge o castelo.
 
 ## Subir
 
@@ -104,7 +117,8 @@ docker compose exec role-magnata node contas.js senha "Apelido da pessoa"   # mo
 | `js/lapis.js` | Desenhar com o dedo e repetir o desenho traço a traço (Rabisco e Disse me Disse). |
 | `js/w-cah.js` | Baralho oficial de Cartas Contra a Humanidade em português, © Cards Against Humanity, LLC, licença CC BY-NC-SA 4.0. Exige crédito e proíbe uso comercial: não cobre pelo jogo nem ponha anúncio com este baralho ligado. |
 | `js/w-data.js` | Frases e respostas dos dois baralhos, categorias e dicionário dos bots do Stop. É aqui que se acrescentam cartas. |
-| `js/p-core.js` | Rolê Party: os 41 minijogos em tempo real, sem tela. |
+| `js/p-core.js`, `js/f-core.js`, `js/n-core.js` | Motor e regras dos 44 minijogos em tempo real do Rolê Party. |
+| `js/g-neon.js`, `js/g-mira.js`, `js/g-pane.js`, `js/g-reinos.js` | Regras das partidas dos quatro jogos novos. Cada arquivo tem uma vista correspondente com o prefixo `v-`. |
 | `js/p-maps.js`, `js/p-board.js` | Rolê Party: os seis tabuleiros e as regras, itens, obras e bots. |
 | `js/p-scene.js`, `js/p-arena.js`, `js/p-view.js` | Rolê Party: cenários, arenas, controles e telas. |
 | `js/views2.js`, `js/v-pool.js` | O mesmo para os jogos novos; `v-pool.js` cuida da sinuca. |
@@ -133,9 +147,14 @@ Cada aparelho simula o próprio boneco e manda a posição 12 vezes por segundo;
 - **Boneco:** acrescente uma linha em `CH`, no `chars.js`, e aumente o número correspondente em `LOOKS`, no `host.js`.
 - **Conferir o equilíbrio:** `node tools/simular.js magnata 1000 4 '{"mode":"caos"}'` mostra a taxa de vitória por posição. Troque o nome para testar os outros. Para o Rolê Party: `node tools/minijogos.js '*' 60 4,8` (cada minijogo só com bots), `node tools/party.js festa 60 4` (partidas inteiras) e `node tools/atraso.js '*' 90` (três aparelhos com 90 ms de atraso).
 
+## Testes dos novos jogos
+
+Rode `npm test` para conferir regras, bots, limites de tempo, restauração e sigilo das mãos. Para simular as arenas com três aparelhos e 90 ms de atraso, rode `node tools/atraso.js rebote,orbita,borda 90`.
+
 ## Limites conhecidos
 
 - Nos minijogos a pontuação é medida no aparelho de cada um. Entre amigos é o que basta; para ranking valendo algo, a pontuação precisaria ser validada no servidor.
+- Na Arena Neon, o aparelho líder calcula os acertos e envia o resultado ao servidor. Em Mira Relâmpago, o servidor refaz a trajetória dos alvos com a posição e o instante que o navegador envia. Esses jogos são para partidas entre amigos e não impedem a automação dos controles.
 - Reiniciar o processo encerra as partidas em andamento.
 - No dominó, o servidor próprio só manda a cada um a sua mão. Na sala do Claude a mão viaja embaralhada, mas alguém com conhecimento técnico conseguiria ler.
 

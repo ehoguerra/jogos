@@ -1,4 +1,5 @@
 // partidas inteiras do Rolê Party só com bots, sem tela; o resultado dos minijogos é sorteado com peso por nível
+require('../js/n-core.js');
 const {PARTY:E}=require('../js/p-board.js');const PM=require('../js/p-maps.js');const [,,modes='festa,equipes,pancada,corrida,copa,vidas',N=60,sizes='2,4,8',extra='{}']=process.argv;
 for(const mode of modes.split(','))for(const n of sizes.split(',').map(Number)){let rd=0,ms=0,st=0,big=0,ks={},pos=Array(n).fill(0),lvw=[0,0,0,0],ko=0,co=0,bad=0,steps=0;
  for(let g=0;g<N;g++){const cfg={mode,pm:PM.ORDER[g%6],...JSON.parse(extra)};const S=E.create(cfg,Array(n).fill(0),g*7919+3);let k=0;const lv=S.pl.map((_,i)=>1+(i+g)%3);let seen=0,sm=0,dec=0;

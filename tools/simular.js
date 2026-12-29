@@ -1,8 +1,7 @@
 // Simula partidas entre bots para conferir o equilíbrio de qualquer jogo.
 // Uso: node tools/simular.js <jogo> <partidas> <jogadores> '{"mode":"dupla"}' <nível de cada bot, ex. 2,2,3,1>
-// Jogos: magnata, festa, ludo, conquista, sobe, domino, damas, quatro, velha, velhona, bar, cartas, stop, sinuca, roleta
-for(const f of ['engine','g-race','g-war','g-table','g-party','g-velha','g-bar','g-words','g-pool','g-cobaia','g-cano','g-truco','g-fala','g-naval','g-disse','g-xadrez','g-bozo','g-pontos','g-quiz','g-boca','g-vinteum','g-giro','g-poquer','g-pife','g-bingo'])try{require('../js/'+f+'.js')}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e}
-const {REG}=require('../js/core.js'),E=REG[process.argv[2]],N=+process.argv[3]||500,np=+process.argv[4]||E.max,over=JSON.parse(process.argv[5]||'{}'),lv=(process.argv[6]||'').split(',').map(Number);
+// Mesmo registro de jogos do servidor.
+const {REG}=require('../js/host.js'),E=REG[process.argv[2]],N=+process.argv[3]||500,np=+process.argv[4]||E.max,over=JSON.parse(process.argv[5]||'{}'),lv=(process.argv[6]||'').split(',').map(Number);
 const wins=Array(np).fill(0),how={},rd=[],mn=[];let stuck=0,mx=0,emp=0,ac=0;const t00=Date.now();
 for(let g=0;g<N;g++){const S=E.create({...over},Array(np).fill({}),(g*2654435761+11)>>>0);let n=0,seen=0,t=0,lp=null;const lim=S.cfg.clock*60000;
  while(S.ph.k!=='over'&&n++<30000){const a=E.actors(S);if(!a.length){stuck++;console.log('sem atores',S.ph);break}const p=S.ph.free?a[Math.floor(Math.random()*a.length)]:a[0];if(S.ph!==lp){lp=S.ph;t+=S.ph.sim?(S.ph.k==='ch'?9000:2500):(E.think?E.think(S):2200)}const b=E.bot(S,p,p===S.boss?3:lv[p]||S.cfg.bot);if(!E.act(S,p,b)){stuck++;console.log('recusou',JSON.stringify(S.ph).slice(0,200),JSON.stringify(b));break}

@@ -8,7 +8,7 @@ Um jogo são dois arquivos (mais um de dados, se tiver palavras ou perguntas):
 | `js/w-<id>.js` | Banco de palavras, se precisar. Mesmo formato UMD |
 | `js/v-<id>.js` | Tela: cena 3D, painel e `HOWTO`. Só navegador |
 
-Depois: `<script>` no `index.html` (dados, regras, `host.js`, telas, `ui.js` por último), `require` na lista do `js/host.js` e do `tools/simular.js`, categoria em `SEC` no `js/ui.js`, passos da demonstração em `DEMO`, formato de opção novo em `FM`, partida curta em `cupGame` no `host.js`.
+Depois: `<script>` no `index.html` (dados, regras, `host.js`, telas, `ui.js` por último), `require` na lista do `js/host.js` (o simulador usa a mesma lista), categoria em `SEC` no `js/ui.js`, passos da demonstração em `DEMO`, formato de opção novo em `FM`, partida curta em `cupGame` no `host.js`.
 
 ## Regras (`define`)
 
